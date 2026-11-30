@@ -1,0 +1,59 @@
+name: Diagnose macOS GUI Launch
+
+on:
+  workflow_dispatch:
+
+jobs:
+  diagnose:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test real GUI launch of Tawbah.app on macOS
+        run: |
+          echo "=== 1. Mount DMG & Copy to /Applications ==="
+          hdiutil attach downloads/Tawbah_macOS_v1.4.0.dmg -mountpoint /tmp/test_mnt -nobrowse -readonly
+          ls -la /tmp/test_mnt
+          sudo rm -rf /Applications/Tawbah.app
+          cp -R /tmp/test_mnt/Tawbah.app /Applications/Tawbah.app
+          hdiutil detach /tmp/test_mnt -force || true
+
+          echo "=== 2. Inspect Info.plist & Code Signature ==="
+          plutil -p /Applications/Tawbah.app/Contents/Info.plist
+          ls -la /Applications/Tawbah.app/Contents/MacOS/
+          codesign --verify --deep --strict -vvv /Applications/Tawbah.app 2>&1 || true
+
+          echo "=== 3. Direct Binary GUI Launch (8 seconds) ==="
+          /Applications/Tawbah.app/Contents/MacOS/Tawbah > /tmp/tawbah_stdout.log 2> /tmp/tawbah_stderr.log &
+          TPID=$!
+          sleep 6
+          echo "Process alive after 6s? $(kill -0 $TPID 2>/dev/null && echo YES || echo NO)"
+          ps -ax -o pid,ppid,stat,command | grep -i -E "Tawbah|Save Guard" || true
+          echo "--- STDOUT ---"
+          cat /tmp/tawbah_stdout.log || true
+          echo "--- STDERR ---"
+          cat /tmp/tawbah_stderr.log || true
+          echo "--- macos_engine.log ---"
+          cat "$HOME/Library/Application Support/Tawbah/macos_engine.log" 2>/dev/null || echo "(no engine log)"
+          echo "--- HTTP /api/windowsStatus ---"
+          PORT=$(cat "$HOME/Library/Application Support/Tawbah/active_server_port.txt" 2>/dev/null || echo 47831)
+          curl -s -i "http://127.0.0.1:$PORT/" | head -n 12 || true
+
+          echo "=== 4. Test Second Launch via open /Applications/Tawbah.app ==="
+          open /Applications/Tawbah.app 2>&1 || true
+          sleep 3
+          echo "--- STDERR after open ---"
+          cat /tmp/tawbah_stderr.log || true
+          echo "--- macos_engine.log after open ---"
+          cat "$HOME/Library/Application Support/Tawbah/macos_engine.log" 2>/dev/null || echo "(no engine log)"
+
+          kill -9 $TPID 2>/dev/null || true
+          pkill -9 -f "Tawbah" 2>/dev/null || true
+
+          echo "=== 5. Test Cold Launch via open -W /Applications/Tawbah.app (LaunchServices) ==="
+          rm -rf "$HOME/Library/Application Support/Tawbah/macos_engine.log"
+          open /Applications/Tawbah.app 2>&1 || true
+          sleep 6
+          ps -ax -o pid,ppid,stat,command | grep -i -E "Tawbah|Save Guard" || true
+          cat "$HOME/Library/Application Support/Tawbah/macos_engine.log" 2>/dev/null || echo "(no engine log on cold open)"
+          log show --predicate 'process == "Tawbah" OR eventMessage CONTAINS "Tawbah"' --last 1m --style compact 2>/dev/null | tail -n 60 || true
