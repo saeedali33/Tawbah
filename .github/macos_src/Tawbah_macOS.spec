@@ -113,6 +113,7 @@ app = BUNDLE(
     icon='assets/logo.icns',
     bundle_identifier='com.saeedali.tawbah',
     info_plist={
+        'CFBundleExecutable': 'Tawbah',
         'CFBundleName': 'Tawbah',
         'CFBundleDisplayName': 'تَوْبَة - Tawbah',
         'CFBundleShortVersionString': '1.4.0',

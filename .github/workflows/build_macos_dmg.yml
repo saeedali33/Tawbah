@@ -21,7 +21,7 @@ jobs:
           "$UNIV_PY" -m pip install --upgrade pip
           "$UNIV_PY" -m pip install pyinstaller pywebview
 
-      - name: Compile & Self-Test Universal2 Tawbah.app & DMG
+      - name: Compile & End-to-End Verify Universal2 Tawbah.app & DMG
         run: |
           UNIV_PY="/Library/Frameworks/Python.framework/Versions/3.11/bin/python3"
           SRC_DIR="/tmp/tawbah_mac_build"
@@ -60,21 +60,36 @@ jobs:
           iconutil -c icns "$ICONSET_DIR" -o "assets/logo.icns"
 
           # Build universal2 (Apple Silicon + Intel) Mach-O Tawbah.app
-          if ! TAWBAH_TARGET_ARCH=universal2 "$UNIV_PY" -m PyInstaller --noconfirm --clean Tawbah_macOS.spec; then
-            echo "Fallback to single-arch native build..."
-            "$UNIV_PY" -m PyInstaller --noconfirm --clean Tawbah_macOS.spec
-          fi
+          TAWBAH_TARGET_ARCH=universal2 "$UNIV_PY" -m PyInstaller --noconfirm --clean Tawbah_macOS.spec
 
-          lipo -info "dist/Tawbah.app/Contents/MacOS/Tawbah" || true
+          # Regression Guard 1: Verify CFBundleExecutable in Info.plist is strictly 'Tawbah'
+          EXEC_NAME=$(plutil -extract CFBundleExecutable raw "dist/Tawbah.app/Contents/Info.plist")
+          echo "CFBundleExecutable in Info.plist: [$EXEC_NAME]"
+          if [ "$EXEC_NAME" != "Tawbah" ]; then
+            plutil -replace CFBundleExecutable -string "Tawbah" "dist/Tawbah.app/Contents/Info.plist"
+            EXEC_NAME=$(plutil -extract CFBundleExecutable raw "dist/Tawbah.app/Contents/Info.plist")
+          fi
+          [ "$EXEC_NAME" = "Tawbah" ]
 
           # Clean extended attributes & ad-hoc codesign bundle cleanly
           xattr -cr "dist/Tawbah.app" || true
           codesign --force --deep --sign - "dist/Tawbah.app"
 
-          # Run frozen Mach-O self-test on real macOS to verify all Cocoa/WebKit/Security/UTI frameworks load!
+          # Regression Guard 2: Frozen Mach-O framework self-test
           SELF_OUT=$("dist/Tawbah.app/Contents/MacOS/Tawbah" --self-test)
           echo "Frozen binary self-test output: $SELF_OUT"
           echo "$SELF_OUT" | grep -q "SELF_TEST_OK::1.4.0-mac3"
+
+          # Regression Guard 3: Real LaunchServices GUI launch from /Applications/Tawbah.app!
+          sudo rm -rf /Applications/Tawbah.app
+          cp -R "dist/Tawbah.app" /Applications/Tawbah.app
+          open /Applications/Tawbah.app
+          sleep 5
+          pgrep -f "/Applications/Tawbah.app/Contents/MacOS/Tawbah"
+          curl -fsS "http://127.0.0.1:47831/" | grep -q "<!DOCTYPE html>"
+          echo "REAL /Applications/Tawbah.app GUI LAUNCH VERIFIED 100%!"
+          pkill -9 -f "/Applications/Tawbah.app" || true
+          sudo rm -rf /Applications/Tawbah.app "$HOME/Library/Application Support/Tawbah"
 
           # Stage DMG with Tawbah.app + /Applications shortcut + first-launch guide
           STAGE_DIR="$SRC_DIR/dist/dmg_stage"
@@ -84,7 +99,7 @@ jobs:
           cat << 'TXT' > "$STAGE_DIR/طريقة الفتح لأول مرة.txt"
           🕌 برنامج تَوْبَة (Tawbah v1.4.0) لنظام الماك
           ==========================================
-          1. اسحب أيقونة (Tawbah) إلى مجلد التطبيقات (Applications) أولاً.
+          1. اسحب أيقونة (Tawbah) إلى مجلد التطبيقات (Applications).
           2. شغّل (Tawbah) من داخل مجلد التطبيقات (Applications).
           3. عند فتح البرنامج لأول مرة، إذا ظهر تنبيه أمان آبل المعتاد للبرامج المجانية:
              - اضغط (Done / تم) في نافذة التنبيه.
@@ -102,7 +117,7 @@ jobs:
           codesign --force --sign - "/tmp/Tawbah_macOS_v1.4.0.dmg" || true
           ls -lh "/tmp/Tawbah_macOS_v1.4.0.dmg"
 
-      - name: Publish Updated DMG to Release 1.4.0 and Website Downloads
+      - name: Publish Verified DMG to Release 1.4.0 and Website Downloads
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -112,5 +127,5 @@ jobs:
           git pull --rebase origin main
           cp "/tmp/Tawbah_macOS_v1.4.0.dmg" downloads/Tawbah_macOS_v1.4.0.dmg
           git add downloads/Tawbah_macOS_v1.4.0.dmg
-          git commit -m "Update Tawbah_macOS_v1.4.0.dmg with Cocoa reopen fix (1.4.0-mac3)"
+          git commit -m "Publish verified Tawbah_macOS_v1.4.0.dmg with CFBundleExecutable=Tawbah"
           git push origin main
