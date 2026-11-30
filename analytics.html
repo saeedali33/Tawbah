@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة تحليلات تَوْبَة | الإدارة</title>
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#051310">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="icon" href="favicon.png" type="image/png">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .admin-shell {
+            padding: 6.5rem 0 4rem;
+            min-height: 100vh;
+        }
+
+        .auth-box {
+            max-width: 480px;
+            margin: 3rem auto;
+            background: var(--bg-surface);
+            border: 1.5px solid var(--border-strong);
+            border-radius: 22px;
+            padding: 2.25rem;
+            box-shadow: var(--shadow-card);
+        }
+
+        .auth-box h1 {
+            font-size: 1.55rem;
+            font-weight: 900;
+            margin-bottom: 0.5rem;
+        }
+
+        .auth-box p {
+            color: var(--text-secondary);
+            font-size: 0.94rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .field-group {
+            margin-bottom: 1.1rem;
+        }
+
+        .field-group label {
+            display: block;
+            font-size: 0.88rem;
+            font-weight: 800;
+            margin-bottom: 0.4rem;
+            color: var(--text-primary);
+        }
+
+        .field-input {
+            width: 100%;
+            padding: 0.8rem 1rem;
+            border-radius: 12px;
+            border: 1.5px solid var(--border-subtle);
+            background: var(--bg-canvas);
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 0.96rem;
+        }
+
+        .field-input:focus {
+            outline: none;
+            border-color: var(--accent-gold);
+        }
+
+        .error-banner {
+            background: rgba(229, 83, 75, 0.15);
+            border: 1px solid rgba(229, 83, 75, 0.45);
+            color: #FF948E;
+            padding: 0.75rem 1rem;
+            border-radius: 12px;
+            font-size: 0.88rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+        }
+
+        .dash-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin-bottom: 1.75rem;
+        }
+
+        .dash-toolbar h1 {
+            font-size: 1.65rem;
+            font-weight: 900;
+        }
+
+        .range-pills {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .range-btn {
+            padding: 0.45rem 0.95rem;
+            border-radius: 10px;
+            border: 1px solid var(--border-subtle);
+            background: var(--bg-surface);
+            color: var(--text-secondary);
+            font-weight: 800;
+            font-size: 0.86rem;
+            cursor: pointer;
+        }
+
+        .range-btn.active {
+            background: var(--accent-gold);
+            color: var(--btn-gold-text);
+            border-color: var(--accent-gold);
+        }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 1.1rem;
+            margin-bottom: 1.75rem;
+        }
+
+        .kpi-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 18px;
+            padding: 1.35rem;
+        }
+
+        .kpi-card .kpi-label {
+            font-size: 0.86rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+            display: block;
+        }
+
+        .kpi-card .kpi-num {
+            font-size: 2rem;
+            font-weight: 900;
+            color: var(--accent-gold);
+            font-variant-numeric: tabular-nums;
+            display: block;
+            margin: 0.25rem 0;
+        }
+
+        .kpi-card .kpi-sub {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+        }
+
+        .dash-grid-2 {
+            display: grid;
+            grid-template-columns: 1.2fr 0.8fr;
+            gap: 1.25rem;
+            margin-bottom: 1.25rem;
+        }
+
+        .dash-grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.25rem;
+            margin-bottom: 1.25rem;
+        }
+
+        .panel-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 18px;
+            padding: 1.5rem;
+        }
+
+        .panel-card h2 {
+            font-size: 1.12rem;
+            font-weight: 900;
+            margin-bottom: 1.1rem;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .bar-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.8rem;
+        }
+
+        .bar-row-top {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.88rem;
+            font-weight: 700;
+            margin-bottom: 0.3rem;
+        }
+
+        .bar-track {
+            width: 100%;
+            height: 8px;
+            border-radius: 99px;
+            background: var(--bg-surface-2);
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            height: 100%;
+            border-radius: 99px;
+            background: linear-gradient(90deg, var(--accent-emerald), var(--accent-gold));
+        }
+
+        .daily-chart {
+            display: flex;
+            align-items: flex-end;
+            gap: 6px;
+            height: 190px;
+            padding-top: 1rem;
+            overflow-x: auto;
+        }
+
+        .day-col {
+            flex: 1;
+            min-width: 18px;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .day-bar {
+            width: 100%;
+            max-width: 24px;
+            background: var(--accent-gold);
+            border-radius: 6px 6px 2px 2px;
+            min-height: 3px;
+            transition: height 0.3s ease;
+        }
+
+        .day-lbl {
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            direction: ltr;
+        }
+
+        .recent-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.88rem;
+        }
+
+        .recent-table th,
+        .recent-table td {
+            padding: 0.65rem 0.5rem;
+            text-align: right;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .recent-table th {
+            color: var(--text-muted);
+            font-weight: 800;
+        }
+
+        @media (max-width: 960px) {
+            .dash-grid-2,
+            .dash-grid-3 {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <header class="header">
+        <div class="container header-inner">
+            <a href="index.html" class="brand">
+                <img src="logo.webp" alt="شعار تَوْبَة" width="40" height="40">
+                <div class="brand-copy">
+                    <span class="brand-name">تَوْبَة</span>
+                    <span class="brand-tag">مركز التحليلات الحية</span>
+                </div>
+            </a>
+            <div class="header-actions">
+                <a href="index.html" class="btn btn-outline btn-sm">العودة للموقع</a>
+                <button type="button" class="btn btn-outline btn-sm" id="logout-btn" hidden>خروج</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="admin-shell">
+        <div class="container">
+            <!-- Auth Gate -->
+            <section class="auth-box" id="auth-section">
+                <h1>دخول لوحة التحليلات الحقيقية</h1>
+                <p>أدخل رمز الإدارة السري لعرض زيارات الموقع المباشرة، الدول، الأجهزة، وإحصائيات التحميل الدقيقة لكل منصة.</p>
+
+                <div class="error-banner" id="auth-error" hidden></div>
+
+                <form id="auth-form">
+                    <div class="field-group" id="api-url-group">
+                        <label for="api-url-input">رابط خادم التحليلات (Cloudflare Worker)</label>
+                        <input type="url" id="api-url-input" class="field-input" dir="ltr"
+                            placeholder="https://tawbah-analytics-api.xxx.workers.dev">
+                    </div>
+
+                    <div class="field-group">
+                        <label for="admin-token-input">رمز الإدارة السري</label>
+                        <input type="password" id="admin-token-input" class="field-input" dir="ltr" required
+                            placeholder="أدخل الرمز السري هنا">
+                    </div>
+
+                    <button type="submit" class="btn btn-gold btn-block" id="login-submit-btn">فتح لوحة التحليلات</button>
+                </form>
+            </section>
+
+            <!-- Protected Dashboard -->
+            <section id="dashboard-section" hidden>
+                <div class="dash-toolbar">
+                    <div>
+                        <h1>إحصائيات موقع تَوْبَة الحقيقية</h1>
+                        <small class="telemetry-sub" id="last-updated-label">جاري التحميل...</small>
+                    </div>
+
+                    <div class="range-pills">
+                        <button type="button" class="range-btn" data-days="7">آخر ٧ أيام</button>
+                        <button type="button" class="range-btn active" data-days="30">آخر ٣٠ يوماً</button>
+                        <button type="button" class="range-btn" data-days="90">آخر ٩٠ يوماً</button>
+                        <button type="button" class="btn btn-gold btn-sm" id="refresh-btn">تحديث الآن</button>
+                    </div>
+                </div>
+
+                <!-- KPIs -->
+                <div class="kpi-grid">
+                    <div class="kpi-card">
+                        <span class="kpi-label">متصفحون متواجدون الآن</span>
+                        <span class="kpi-num" id="kpi-active">0</span>
+                        <span class="kpi-sub">خلال آخر ٥ دقائق</span>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label">زوار اليوم الفريدون</span>
+                        <span class="kpi-num" id="kpi-today-uniques">0</span>
+                        <span class="kpi-sub" id="kpi-today-views">مشاهدات اليوم: 0</span>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label">إجمالي الزوار الفريدين</span>
+                        <span class="kpi-num" id="kpi-total-uniques">0</span>
+                        <span class="kpi-sub" id="kpi-total-views">إجمالي المشاهدات: 0</span>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label">إجمالي التحميلات الحقيقية</span>
+                        <span class="kpi-num" id="kpi-total-downloads">0</span>
+                        <span class="kpi-sub" id="kpi-today-downloads">تحميلات اليوم: 0</span>
+                    </div>
+                </div>
+
+                <!-- Daily Chart + Platform Downloads -->
+                <div class="dash-grid-2">
+                    <div class="panel-card">
+                        <h2>
+                            <span>حركة الزوار اليومية</span>
+                            <small class="telemetry-sub">زوار فريدون يومياً</small>
+                        </h2>
+                        <div class="daily-chart" id="daily-visitors-chart"></div>
+                    </div>
+
+                    <div class="panel-card">
+                        <h2>
+                            <span>تحميلات النسخ الثلاث</span>
+                            <small class="telemetry-sub">الموقع + GitHub</small>
+                        </h2>
+                        <div class="bar-list" id="platform-downloads-list"></div>
+                    </div>
+                </div>
+
+                <!-- Countries, OS, Referrers -->
+                <div class="dash-grid-3">
+                    <div class="panel-card">
+                        <h2>أكثر الدول زيارة</h2>
+                        <div class="bar-list" id="countries-list"></div>
+                    </div>
+
+                    <div class="panel-card">
+                        <h2>أنظمة تشغيل الزوار</h2>
+                        <div class="bar-list" id="os-list"></div>
+                    </div>
+
+                    <div class="panel-card">
+                        <h2>مصادر الزيارات والتفاعل</h2>
+                        <div class="bar-list" id="referrers-list"></div>
+                    </div>
+                </div>
+
+                <!-- Recent Live Downloads -->
+                <div class="panel-card">
+                    <h2>أحدث عمليات التحميل المباشرة من الموقع</h2>
+                    <div style="overflow-x:auto;">
+                        <table class="recent-table">
+                            <thead>
+                                <tr>
+                                    <th>الوقت</th>
+                                    <th>النسخة المحمّلة</th>
+                                    <th>نظام الزائر</th>
+                                    <th>الدولة</th>
+                                    <th>المصدر</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recent-downloads-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <script src="config.js"></script>
+    <script src="analytics.js"></script>
+</body>
+
+</html>

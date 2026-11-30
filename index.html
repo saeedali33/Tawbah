@@ -1,286 +1,689 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="dark">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>برنامج تَوْبَة | رفيقك نحو السكينة والإنتاجية على الأندرويد والويندوز والماك</title>
+    <title>تَوْبَة | المنظومة المتكاملة للحفاظ على الصلاة والسكينة الرقمية (أندرويد • ويندوز • ماك)</title>
     <meta name="description"
-        content="برنامج تَوْبَة: منظومة إسلامية متكاملة للحفاظ على الصلاة، حجب المواقع الضارة والمقاطع القصيرة، وزيادة التركيز على الأندرويد والويندوز والماك.">
+        content="برنامج تَوْبَة (الإصدار الموحد 1.4.0): رفيقك الرقمي للحفاظ على الصلاة، حجب المواقع الضارة والمقاطع القصيرة اللانهائية، وتصفية الذهن على الأندرويد والويندوز والماك. مجاني ١٠٠٪ وبلا إعلانات.">
+    <meta name="theme-color" content="#051310">
+
+    <!-- OpenGraph & Social Preview Cards -->
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="ar_AR">
+    <meta property="og:title" content="برنامج تَوْبَة | لا تشغلك الدنيا عن لقاء الله">
+    <meta property="og:description"
+        content="منظومة مجانية متكاملة لحراسة مواقيت الصلاة، الدرع الرقمي للعفة، وحجب الريلز والشورتس للأبد على الأندرويد والويندوز والماك.">
+    <meta property="og:url" content="https://saeedali33.github.io/Tawbah/">
+    <meta property="og:image" content="https://saeedali33.github.io/Tawbah/og-cover.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="برنامج تَوْبَة | للأندرويد والويندوز والماك">
+    <meta name="twitter:image" content="https://saeedali33.github.io/Tawbah/og-cover.png">
+
+    <!-- Prevent Theme Flash Before CSS Paint -->
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem('tawbah_web_theme');
+                if (saved === 'light' || saved === 'dark') {
+                    document.documentElement.setAttribute('data-theme', saved);
+                }
+            } catch (e) { }
+        })();
+    </script>
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800;900&display=swap"
+        rel="stylesheet">
+    <link rel="icon" href="favicon.png" type="image/png">
     <link rel="stylesheet" href="style.css">
-    <link rel="icon" href="logo.png" type="image/png">
+
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "تَوْبَة - Tawbah",
+      "operatingSystem": "Android, Windows, macOS",
+      "applicationCategory": "LifestyleApplication",
+      "softwareVersion": "1.4.0",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+    }
+    </script>
 </head>
 
 <body>
+    <!-- Subtle Geometric Mihrab Lattice Background -->
+    <div class="ambient-backdrop" aria-hidden="true">
+        <div class="ambient-orb orb-gold"></div>
+        <div class="ambient-orb orb-emerald"></div>
+        <div class="islamic-grid-overlay"></div>
+    </div>
 
-    <!-- Header / Navbar -->
-    <header class="header">
-        <div class="container">
-            <div class="logo">
-                <img src="logo.png" alt="شعار تَوْبَة">
-                <span class="logo-text">تَوْبَة</span>
-            </div>
-            <nav class="navbar">
+    <!-- Sticky Sanctuary Header -->
+    <header class="header" id="site-header">
+        <div class="container header-inner">
+            <a href="#home" class="brand" aria-label="تَوْبَة - الصفحة الرئيسية">
+                <img src="logo.webp" alt="شعار تَوْبَة" width="46" height="46">
+                <div class="brand-copy">
+                    <span class="brand-name">تَوْبَة</span>
+                    <span class="brand-tag">الإصدار الموحد 1.4.0</span>
+                </div>
+            </a>
+
+            <nav class="navbar" id="main-nav" aria-label="التنقل الرئيسي">
                 <a href="#home">الرئيسية</a>
-                <a href="#features">المميزات</a>
-                <a href="#how-it-works">كيف يعمل؟</a>
-                <a href="#download" class="btn-nav">تحميل النسخ الثلاث</a>
+                <a href="#walkthrough">جولة بالمنظومة</a>
+                <a href="#covenant">مستويات العهد</a>
+                <a href="#download">التحميل</a>
+                <a href="#faq">الأسئلة الشائعة</a>
+                <a href="#donate">ادعمنا</a>
             </nav>
-            <div class="mobile-menu-btn">
-                <span></span>
-                <span></span>
-                <span></span>
+
+            <div class="header-actions">
+                <button type="button" class="theme-toggle" id="theme-toggle" aria-label="تبديل المظهر بين الليلي والنهاري"
+                    title="تبديل المظهر">
+                    <!-- Sun icon shown in dark mode to switch to light -->
+                    <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="4"></circle>
+                        <path
+                            d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41">
+                        </path>
+                    </svg>
+                    <!-- Moon icon shown in light mode to switch to dark -->
+                    <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                </button>
+
+                <a href="#download" class="btn btn-gold btn-sm nav-cta">حمّل الآن</a>
+
+                <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="فتح القائمة"
+                    aria-expanded="false" aria-controls="main-nav">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
             </div>
         </div>
     </header>
 
-    <!-- Hero Section -->
-    <section id="home" class="hero">
-        <div class="hero-bg-shapes">
-            <div class="shape shape-1"></div>
-            <div class="shape shape-2"></div>
-        </div>
-        <div class="hero-content">
-            <div class="hero-text fade-in-up">
-                <span class="badge">الإصدار الموحد الجديد 1.4.0 • للأندرويد والويندوز والماك</span>
-                <h1>لا تشغلك الدنيا عن <br><span class="highlight">لقاء الله</span></h1>
-                <p>تَوْبَة هو رفيقك الرقمي الموحد على هاتفك وجهازك للحفاظ على الصلاة، الابتعاد عن المشتتات الملهية، والتركيز فيما ينفعك. برنامج مجاني بالكامل يتكيّف تلقائياً مع احتياجاتك ويحترم وقتك وخصوصيتك.</p>
-                <div class="hero-btns">
-                    <a href="#download" class="btn btn-primary pulse-btn" id="hero-smart-btn">
-                        <span class="icon">🚀</span> تحميل البرنامج لجهازك
-                    </a>
-                    <a href="#features" class="btn btn-secondary">استكشف المميزات</a>
-                </div>
-                <div class="hero-platforms">
-                    <a href="downloads/Tawbah_v1.4.0.apk" class="hero-plat-pill track-download" download>📱 أندرويد APK</a>
-                    <a href="downloads/Tawbah_Setup_v1.4.0.exe" class="hero-plat-pill track-download" download>💻 ويندوز EXE</a>
-                    <a href="downloads/Tawbah_macOS_v1.4.0.dmg?b=3" class="hero-plat-pill track-download" download>🍎 ماك DMG</a>
-                </div>
-                <p class="compatibility"><small>متوفر رسمياً على Android • Windows 10 & 11 • macOS (Apple Silicon & Intel)</small></p>
-            </div>
-            <div class="hero-image slide-in-right">
-                <div class="mockup-container">
-                    <img src="app_mockup.png" alt="واجهة برنامج تَوْبَة" onerror="this.src='https://placehold.co/600x400/0B4D41/D6AD61?text=Tawbah+App+Preview'">
-                    <div class="glow-effect"></div>
-                    <div class="floating-card fl-1">⏰ حان وقت الصلاة</div>
-                    <div class="floating-card fl-2">🛡️ حماية العائلة مفعلة</div>
-                </div>
-            </div>
-        </div>
-    </section>
+    <main>
+        <!-- Hero Section -->
+        <section id="home" class="hero">
+            <div class="container hero-grid">
+                <div class="hero-copy fade-in-up">
+                    <div class="eyebrow-pill">
+                        <span class="live-dot" aria-hidden="true"></span>
+                        <span>الإصدار الموحد 1.4.0 • أندرويد وويندوز وماك</span>
+                    </div>
 
-    <!-- Features Section -->
-    <section id="features" class="features">
-        <div class="container">
-            <div class="section-header fade-in-up">
-                <h2>لماذا تحتاج إلى <span class="text-accent">تَوْبَة</span>؟</h2>
-                <p>منظومة متكاملة تجمع الهاتف والكمبيوتر على مسار واحد ثابت</p>
-            </div>
-            <div class="features-grid stagger-in">
-                <!-- Feature 1 -->
-                <div class="feature-card">
-                    <div class="icon-box">🕌</div>
-                    <h3>حارس الصلاة الذكي</h3>
-                    <p>يقفل شاشة الهاتف أو الكمبيوتر بالكامل وقت الصلاة لتتفرغ للعبادة والذكر، مع تخصيص فقهي تلقائي للرجال والنساء ومواقيت المسجد أو المنزل.</p>
-                </div>
-                <!-- Feature 2 -->
-                <div class="feature-card">
-                    <div class="icon-box">🛡️</div>
-                    <h3>الدرع الرقمي وحجب الشورتس</h3>
-                    <p>حجب جذري للمواقع الإباحية والضارة، مع حارس الساعات الحرجة الليلي وميزة إلغاء المقاطع القصيرة اللانهائية (الريلز والشورتس) للأبد.</p>
-                </div>
-                <!-- Feature 3 -->
-                <div class="feature-card">
-                    <div class="icon-box">⏳</div>
-                    <h3>الخلوة واستراحة الذكر</h3>
-                    <p>جلسات خلوة وتركيز عميق لحظر التطبيقات والألعاب الملهية، مع منبه راحة العين والذكر أثناء العمل الطويل على الويندوز والماك.</p>
-                </div>
-                <!-- Feature 4 -->
-                <div class="feature-card">
-                    <div class="icon-box">☁️</div>
-                    <h3>مزامنة ومجاني ١٠٠٪</h3>
-                    <p>جدول ميسر لقضاء الصلوات الفائتة مع مزامنة سحابية عبر حساب جوجل بين هاتفك وحاسوبك. مجاني تماماً لوجه الله بلا إعلانات ولا تتبع.</p>
-                </div>
-            </div>
-        </div>
-    </section>
+                    <h1>
+                        لا تشغلك الدنيا عن
+                        <span class="gold-calligraphy">لقاء الله</span>
+                    </h1>
 
-    <!-- App Interface Preview -->
-    <section id="how-it-works" class="showcase">
-        <div class="container">
-            <div class="showcase-content">
-                <div class="showcase-text fade-in-left">
-                    <h2>إعداد أولي ذكي <span class="highlight">يفصّل البرنامج لك</span></h2>
-                    <ul class="feature-list">
-                        <li><span>✨</span> اختيار النوع (ذكر أو أنثى) وضبط أحكام الجمعة والعذر الشرعي تلقائياً</li>
-                        <li><span>⚙️</span> استبيان موحد على الأندرويد والويندوز والماك لضبط المذهب والأذان والفوائت</li>
-                        <li><span>🔒</span> نظام عهد صارم محمي ضد الإغلاق الإجباري أو التلاعب وقت الصلاة</li>
-                        <li><span>🌙</span> أجواء رمضانية، بوصلة قبلة، حصن الأذكار، وسباق الخيرات مع رفيق التوبة</li>
-                    </ul>
+                    <p class="hero-lead">
+                        منظومة رقمية متكاملة توحّد هاتفك وحاسوبك على مسار واحد: تقفل الشاشة بخشوع وقت الصلاة، تتكيّف فقهياً
+                        تلقائياً للرجال والنساء، وتحميك بدرع العفة وحجب المقاطع القصيرة اللانهائية. مجاني ١٠٠٪ لوجه الله بلا
+                        إعلانات ولا تتبع.
+                    </p>
+
+                    <div class="hero-cta-group">
+                        <a href="#download" class="btn btn-gold btn-lg" id="hero-smart-btn">
+                            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
+                                stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="7 10 12 15 17 10"></polyline>
+                                <line x1="12" y1="15" x2="12" y2="3"></line>
+                            </svg>
+                            <span>تحميل البرنامج لجهازك</span>
+                        </a>
+                        <a href="#walkthrough" class="btn btn-outline btn-lg">استكشف كيف يعمل</a>
+                    </div>
+
+                    <!-- Direct Platform Quick Pills -->
+                    <div class="hero-os-strip" aria-label="روابط التحميل المباشرة">
+                        <a href="downloads/Tawbah_v1.4.0.apk" class="os-pill track-download" data-platform="android"
+                            download>
+                            <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
+                                <path
+                                    d="M17.523 15.341a.96.96 0 0 1-.959-.96c0-.53.43-.96.959-.96.53 0 .96.43.96.96 0 .53-.43.96-.96.96m-11.046 0a.96.96 0 0 1-.96-.96c0-.53.43-.96.96-.96.529 0 .959.43.959.96 0 .53-.43.96-.959.96m11.405-6.02l1.997-3.46a.416.416 0 0 0-.152-.567.416.416 0 0 0-.568.152L17.137 8.95C15.616 8.255 13.868 7.86 12 7.86c-1.868 0-3.616.395-5.137 1.09L4.841 5.446a.416.416 0 0 0-.568-.152.416.416 0 0 0-.152.567l1.997 3.46C2.688 11.186.343 14.658 0 18.761h24c-.343-4.103-2.688-7.575-6.118-9.44" />
+                            </svg>
+                            <span>أندرويد APK</span>
+                        </a>
+                        <a href="downloads/Tawbah_Setup_v1.4.0.exe" class="os-pill track-download"
+                            data-platform="windows" download>
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                                <path
+                                    d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801" />
+                            </svg>
+                            <span>ويندوز EXE</span>
+                        </a>
+                        <a href="downloads/Tawbah_macOS_v1.4.0.dmg?b=3" class="os-pill track-download"
+                            data-platform="macos" download>
+                            <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
+                                <path
+                                    d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.96 6.32c.67-.81 1.12-1.94 1-3.07-.96.04-2.13.64-2.82 1.45-.61.7-.115 1.85-.99 2.95 1.08.08 2.14-.52 2.81-1.33" />
+                            </svg>
+                            <span>ماك DMG</span>
+                        </a>
+                    </div>
                 </div>
-                <div class="showcase-img fade-in-right">
-                    <div class="glass-panel">
-                        <img src="app_mockup.png" alt="App interface" onerror="this.src='https://placehold.co/800x500/0B4D41/D6AD61?text=Dashboard+Preview'">
+
+                <!-- Live Multi-Device Tawbah v1.4.0 Interactive Stage -->
+                <div class="hero-stage fade-in-up" aria-label="معاينة حية لواجهة برنامج تَوْبَة">
+                    <div class="mihrab-arch-halo" aria-hidden="true"></div>
+
+                    <!-- Desktop Sanctuary Window (Windows & macOS) -->
+                    <div class="device-desktop">
+                        <div class="desktop-titlebar">
+                            <div class="traffic-dots" aria-hidden="true">
+                                <span class="dot-red"></span>
+                                <span class="dot-amber"></span>
+                                <span class="dot-green"></span>
+                            </div>
+                            <span class="window-caption">تطبيق تَوْبَة — رفيق الصلاة والاستقامة (v1.4.0)</span>
+                            <span class="covenant-chip">العهد الصارم مفعل</span>
+                        </div>
+
+                        <div class="desktop-body">
+                            <p class="ayah-banner">﴿ رِجَالٌ لَّا تُلْهِيهِمْ تِجَارَةٌ وَلَا بَيْعٌ عَن ذِكْرِ اللَّهِ ﴾</p>
+
+                            <div class="next-prayer-mihrab">
+                                <div class="np-right">
+                                    <span class="np-label">الصلاة القادمة • استعد للقاء الله</span>
+                                    <strong class="np-name">صلاة العصر</strong>
+                                </div>
+                                <div class="np-timer" id="mockup-live-timer" dir="ltr">00:42:18</div>
+                            </div>
+
+                            <div class="mini-prayers-row">
+                                <div class="mp-pill done"><span>الفجر</span><small>تمت ✓</small></div>
+                                <div class="mp-pill done"><span>الظهر</span><small>تمت ✓</small></div>
+                                <div class="mp-pill active"><span>العصر</span><small>القادمة</small></div>
+                                <div class="mp-pill"><span>المغرب</span><small>٠٥:١٨ م</small></div>
+                                <div class="mp-pill"><span>العشاء</span><small>٠٦:٣٦ م</small></div>
+                            </div>
+
+                            <div class="shields-status-row">
+                                <div class="shield-mini-card">
+                                    <span class="sm-dot"></span>
+                                    <div>
+                                        <strong>درع العفة والشبكة</strong>
+                                        <small>تصفية DNS وملف المضيف نشطة</small>
+                                    </div>
+                                </div>
+                                <div class="shield-mini-card gold">
+                                    <span class="sm-lock">🔒</span>
+                                    <div>
+                                        <strong>حجب الشورتس والريلز</strong>
+                                        <small>مغلق للأبد بلا رجعة</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Floating Mobile Prayer Lock & Interactive Tasbih Card -->
+                    <div class="device-phone">
+                        <div class="phone-notch" aria-hidden="true"></div>
+                        <div class="phone-lock-header">
+                            <span class="lock-badge">وضع السكينة وقت الصلاة</span>
+                            <strong>حان موعد الصلاة</strong>
+                            <small>الهاتف مقفل للتفرغ للعبادة والذكر</small>
+                        </div>
+                        <button type="button" class="interactive-tasbih-btn" id="hero-tasbih-btn"
+                            aria-label="جرّب سبحة تَوْبَة التفاعلية">
+                            <span class="tasbih-phrase" id="hero-tasbih-phrase">سبحان الله وبحمده</span>
+                            <span class="tasbih-counter" id="hero-tasbih-count">33</span>
+                            <span class="tasbih-hint">اضغط للتسبيح الآن</span>
+                        </button>
                     </div>
                 </div>
             </div>
-        </div>
-    </section>
+        </section>
 
-    <!-- Statistics Section -->
-    <section class="stats" id="stats">
-        <div class="container">
-            <div class="stat-item fade-in-up">
-                <span class="number counter" id="github-downloads" data-target="0">0</span>
-                <span class="label">مرات التحميل</span>
-            </div>
-            <div class="stat-item fade-in-up" style="transition-delay: 100ms;">
-                <span class="number" style="font-size: 2.5rem; line-height: 1.4;">3</span>
-                <span class="label">منصات رسمية (أندرويد • ويندوز • ماك)</span>
-            </div>
-            <div class="stat-item fade-in-up" style="transition-delay: 200ms;">
-                <span class="number" style="font-size: 2.5rem; line-height: 1.4;">🛡️</span>
-                <span class="label">درع عفة وحماية متكامل</span>
-            </div>
-            <div class="stat-item fade-in-up" style="transition-delay: 300ms;">
-                <span class="number">100%</span>
-                <span class="label">مجاني تماماً</span>
-            </div>
-        </div>
-    </section>
-
-    <!-- Donation Section -->
-    <section id="donate" class="donate">
-        <div class="container">
-            <div class="section-header fade-in-up">
-                <h2>ادعم <span class="text-accent">استمرارنا</span></h2>
-                <p>ساهم في تطوير "تَوْبَة" واستمرارية هذا العمل الخيري</p>
-            </div>
-            <div class="donate-grid stagger-in">
-                <!-- InstaPay -->
-                <div class="donate-card highlight-card" id="instapay-card" data-clipboard="01032269558">
-                    <div class="icon-box">📱</div>
-                    <h3>InstaPay</h3>
-                    <p class="donate-number">01032269558</p>
-                    <p class="small-text">اضغط لنسخ الرقم والتحويل بسهولة</p>
-                    <button class="btn btn-primary copy-btn">نسخ الرقم</button>
-                </div>
-
-                <!-- PayPal -->
-                <div class="donate-card">
-                    <div class="icon-box">💎</div>
-                    <h3>PayPal</h3>
-                    <p>دعم مباشر آمن وسريع عبر منصة باي بال لأي مكان في العالم.</p>
-                    <a href="https://paypal.me/Saeed3li" target="_blank" class="btn btn-secondary">تبرع الآن</a>
-                </div>
-
-                <!-- Telegram Channel -->
-                <div class="donate-card">
-                    <div class="icon-box" style="background: transparent; padding: 0;">
-                        <svg viewBox="0 0 24 24" width="60" height="60" fill="var(--primary-color)">
-                            <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 11.944 0zM17.51 8.65c-.88 3.73-3.03 12.95-3.21 13.84-.11.5-.47.65-.92.38-.63-.42-2.14-1.42-3.32-2.26-1.07-.75-1.57-1.12.01-2.58.37-.34 6.78-6.15 6.9-6.66.02-.06.03-.28-.1-.4-.14-.13-.34-.09-.49-.05-.7.25-11.02 6.94-11.3 7.07-.53.25-1.03.35-1.55.22-.64-.17-1.52-.45-2.27-.69-.92-.3-1.65-.46-1.52-.96.07-.26.39-.53 1.05-.8 4.14-1.8 6.91-2.99 8.29-3.56 3.96-1.63 4.78-1.92 5.32-1.93.12 0 .38.03.55.17.14.12.18.28.2.43-.02.05-.02.1-.03.16z" />
-                        </svg>
+        <!-- Real-Time Verified Telemetry Ribbon -->
+        <section class="telemetry-bar" id="stats" aria-label="إحصائيات المنظومة الحقيقية">
+            <div class="container telemetry-grid">
+                <div class="telemetry-item">
+                    <div class="telemetry-top">
+                        <span class="telemetry-value" id="stat-total-downloads">—</span>
+                        <span class="verified-tag">موثّق</span>
                     </div>
-                    <h3>مجتمع توبة</h3>
-                    <p>انضم لقناة تليجرام لمتابعة التحديثات والأخبار ومشاركة الأفكار.</p>
-                    <a href="https://t.me/Tawbahapp" target="_blank" class="btn btn-secondary">انضم للقناة</a>
+                    <span class="telemetry-label">إجمالي مرات التحميل الفعلية</span>
+                    <small class="telemetry-sub" id="stat-platforms-split">أندرويد • ويندوز • ماك</small>
+                </div>
+
+                <div class="telemetry-item">
+                    <div class="telemetry-top">
+                        <span class="telemetry-value" id="stat-unique-visitors">—</span>
+                        <span class="live-pill" id="stat-active-now">متصل الآن</span>
+                    </div>
+                    <span class="telemetry-label">زوار الموقع المستفيدون</span>
+                    <small class="telemetry-sub">إحصاء حقيقي بدون تتبع شخصي</small>
+                </div>
+
+                <div class="telemetry-item">
+                    <div class="telemetry-top">
+                        <span class="telemetry-value">3</span>
+                    </div>
+                    <span class="telemetry-label">أنظمة تشغيل متزامنة</span>
+                    <small class="telemetry-sub">Android • Windows • macOS</small>
+                </div>
+
+                <div class="telemetry-item">
+                    <div class="telemetry-top">
+                        <span class="telemetry-value">100%</span>
+                    </div>
+                    <span class="telemetry-label">مجاني وبلا إعلانات نهائياً</span>
+                    <small class="telemetry-sub">صدقة جارية لوجه الله الكريم</small>
                 </div>
             </div>
-        </div>
-    </section>
+        </section>
+
+        <!-- Interactive System Walkthrough (4 Tabs) -->
+        <section id="walkthrough" class="section walkthrough-section">
+            <div class="container">
+                <div class="section-heading fade-in-up">
+                    <span class="section-kicker">جولة داخل المنظومة</span>
+                    <h2>صُمّم ليقطع المشتتات <span class="text-gold">ويحفظ قلبك ووقتك</span></h2>
+                    <p>كل قسم في تَوْبَة مبني بمنطق هندسي وفقهي مترابط يعمل بنفس الكفاءة على الهاتف والكمبيوتر.</p>
+                </div>
+
+                <div class="walkthrough-layout fade-in-up">
+                    <div class="walkthrough-tabs" role="tablist" aria-label="أقسام منظومة تَوْبَة">
+                        <button type="button" class="wt-tab active" role="tab" aria-selected="true"
+                            aria-controls="panel-prayer" id="tab-prayer" data-tab="prayer">
+                            <span class="wt-icon">
+                                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor"
+                                    stroke-width="2">
+                                    <path d="M12 3L4 9v12h16V9l-8-6z"></path>
+                                    <path d="M9 21v-6a3 3 0 0 1 6 0v6"></path>
+                                </svg>
+                            </span>
+                            <span class="wt-text">
+                                <strong>حارس الصلاة والتكيّف الفقهي</strong>
+                                <small>قفل محصّن وقت الصلاة وتخصيص تلقائي للرجال والنساء</small>
+                            </span>
+                        </button>
+
+                        <button type="button" class="wt-tab" role="tab" aria-selected="false"
+                            aria-controls="panel-shield" id="tab-shield" data-tab="shield">
+                            <span class="wt-icon">
+                                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor"
+                                    stroke-width="2">
+                                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                                    <path d="M9 12l2 2 4-4"></path>
+                                </svg>
+                            </span>
+                            <span class="wt-text">
+                                <strong>درع العفة وحجب الشورتس للأبد</strong>
+                                <small>حجب الإباحية وحارس الساعات الحرجة وإلغاء المقاطع اللانهائية</small>
+                            </span>
+                        </button>
+
+                        <button type="button" class="wt-tab" role="tab" aria-selected="false"
+                            aria-controls="panel-qadaa" id="tab-qadaa" data-tab="qadaa">
+                            <span class="wt-icon">
+                                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor"
+                                    stroke-width="2">
+                                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                                </svg>
+                            </span>
+                            <span class="wt-text">
+                                <strong>قضاء الفوائت والمزامنة السحابية</strong>
+                                <small>خطة ميسرة لقضاء الصلوات الفائتة ومزامنة عبر حساب جوجل</small>
+                            </span>
+                        </button>
+
+                        <button type="button" class="wt-tab" role="tab" aria-selected="false"
+                            aria-controls="panel-focus" id="tab-focus" data-tab="focus">
+                            <span class="wt-icon">
+                                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor"
+                                    stroke-width="2">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <polyline points="12 6 12 12 16 14"></polyline>
+                                </svg>
+                            </span>
+                            <span class="wt-text">
+                                <strong>الخلوة ومنبه راحة العين والذكر</strong>
+                                <small>حظر التطبيقات والألعاب أثناء العمل وتذكير دوري بذكر الله</small>
+                            </span>
+                        </button>
+                    </div>
+
+                    <!-- Interactive Preview Panels -->
+                    <div class="walkthrough-stage">
+                        <div class="wt-panel active" id="panel-prayer" role="tabpanel" aria-labelledby="tab-prayer">
+                            <span class="panel-badge">إعداد ذكي من أول تشغيل</span>
+                            <h3>تكيّف فقهي ذكي وحراسة حقيقية وقت الصلاة</h3>
+                            <p>
+                                عند فتح البرنامج لأول مرة تختار النوع (ذكر أو أنثى) ومكان الصلاة؛ فيضبط تَوْبَة تلقائياً
+                                تنبيه الاستعداد لصلاة الجمعة بالمسجد للرجال أو الظهر للنساء، ويفعّل منظومة العذر الشرعي
+                                للسيدات بضغطة واحدة مع الحفاظ التام على سلسلة الالتزام بنسبة ١٠٠٪ دون انقطاع.
+                            </p>
+                            <ul class="check-grid">
+                                <li>قفل كامل للشاشة وقت الصلاة يمنع إمساك الهاتف أو التشتت بالحاسوب</li>
+                                <li>أذان الفجر المتدرج الهادئ للإيقاظ برفق وسكينة</li>
+                                <li>رخصة السفر والجمع والقصر مدمجة بضغطة واحدة</li>
+                                <li>دعم كافة هيئات الحساب المعتمدة ومذهب صلاة العصر</li>
+                            </ul>
+                        </div>
+
+                        <div class="wt-panel" id="panel-shield" role="tabpanel" aria-labelledby="tab-shield" hidden>
+                            <span class="panel-badge">تحصين رقمي مزدوج</span>
+                            <h3>درع عفة لا يُخترق وإلغاء نهائي لدوامة الشورتس</h3>
+                            <p>
+                                يجمع تَوْبَة بين حجب جذري للمواقع الإباحية والضارة عبر خوادم التصفية العائلية وملف النظام،
+                                مع ميزة فريدة تتيح لك حظر مقاطع الريلز والشورتس وتيك توك نهائياً للأبد بحيث لا يمكن التراجع
+                                عنها لحظة الضعف أو الملل.
+                            </p>
+                            <ul class="check-grid">
+                                <li>حارس الساعات الحرجة الليلي لقفل المتصفحات والتطبيقات المشتتة حتى الفجر</li>
+                                <li>حجب بالكلمات المفتاحية والنطاقات المخصصة داخل المتصفحات</li>
+                                <li>عدّاد تعافٍ واستقامة يحفظ أطول سلسلة نقاء حققتها</li>
+                                <li>يعمل محلياً بالكامل على جهازك دون إرسال سجل تصفحك لأي طرف</li>
+                            </ul>
+                        </div>
+
+                        <div class="wt-panel" id="panel-qadaa" role="tabpanel" aria-labelledby="tab-qadaa" hidden>
+                            <span class="panel-badge">مسار واحد عبر أجهزتك</span>
+                            <h3>جدولة ميسّرة لقضاء الفوائت وأرشيف التزام دقيق</h3>
+                            <p>
+                                سواء كان عليك أيام أو شهور أو سنوات من الصلوات الفائتة، يبني لك الاستبيان الأولي خطة قضاء
+                                يومية مريحة ترافق كل صلاة مفروضة دون إرهاق، مع أرشيف بصري يبيّن تقدمك اليومي والشهري.
+                            </p>
+                            <ul class="check-grid">
+                                <li>حساب الفوائت باليوم أو الأسبوع أو الشهر أو السنة بدقة</li>
+                                <li>نسخ احتياطي ومزامنة سحابية آمنة عبر حساب جوجل أو ملف محلي</li>
+                                <li>احتساب فوري بعد كل صلاة مع إحصائيات التزام الفجر في وقته</li>
+                                <li>توافق كامل لملف النسخ الاحتياطي بين الأندرويد والويندوز والماك</li>
+                            </ul>
+                        </div>
+
+                        <div class="wt-panel" id="panel-focus" role="tabpanel" aria-labelledby="tab-focus" hidden>
+                            <span class="panel-badge">إنتاجية مباركة</span>
+                            <h3>جلسات خلوة للعمل العميق واستراحة ذكر للعين</h3>
+                            <p>
+                                حوّل وقت عملك أو مذاكرتك إلى خلوة مثمرة بعيداً عن ضجيج الإشعارات والألعاب؛ حدد التطبيقات
+                                والمواقع التي تسرق وقتك ليغلقها تَوْبَة تلقائياً طوال جلسة التركيز، مع استراحة قصيرة تذكّرك
+                                بذكر الله وإراحة عينيك من الشاشة.
+                            </p>
+                            <ul class="check-grid">
+                                <li>فحص تلقائي للتطبيقات المثبتة على الهاتف والويندوز والماك لاختيار المشتتات</li>
+                                <li>منبه استراحة الذكر وراحة العين أثناء العمل الطويل على الحاسوب</li>
+                                <li>بوصلة قبلة دقيقة وحصن أذكار الصباح والمساء والنوم</li>
+                                <li>سباق الخيرات مع رفيق التوبة للتشجيع المتبادل على الطاعة</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Three Covenant Levels Section -->
+        <section id="covenant" class="section covenant-section">
+            <div class="container">
+                <div class="section-heading fade-in-up">
+                    <span class="section-kicker">اختر مستوى التزامك</span>
+                    <h2>ثلاثة أوضاع واضحة <span class="text-gold">تناسب مرحلتك</span></h2>
+                    <p>يمنحك تَوْبَة حرية الاختيار عند التثبيت بين التدرج المرن أو العهد المحصّن ضد التراجع.</p>
+                </div>
+
+                <div class="covenant-grid stagger-in">
+                    <article class="covenant-card">
+                        <span class="cov-step">المستوى الأول</span>
+                        <h3>الوضع المرن</h3>
+                        <p>مواقيت صلاة دقيقة، أذان عذب، أذكار، وجدول قضاء الفوائت مع تذكيرات لطيفة بدون قفل إجباري للشاشة.</p>
+                        <ul class="cov-points">
+                            <li>مثالي للتجربة الأولى والتدرج الهادئ</li>
+                            <li>تحكم كامل في فتح وإغلاق كافة الخيارات</li>
+                        </ul>
+                    </article>
+
+                    <article class="covenant-card featured">
+                        <span class="cov-ribbon">الأكثر توازناً</span>
+                        <span class="cov-step">المستوى الثاني</span>
+                        <h3>التزام الصلاة</h3>
+                        <p>يقفل شاشة الهاتف أو الحاسوب تلقائياً وقت الصلوات الخمس فقط لتضمن عدم تأخير أي فرض بسبب الانشغال.</p>
+                        <ul class="cov-points">
+                            <li>حماية فعالة لوقت الصلاة من المقاطعة والتأجيل</li>
+                            <li>إيقاف تلقائي للوسائط والمقاطع فور دخول الوقت</li>
+                        </ul>
+                    </article>
+
+                    <article class="covenant-card">
+                        <span class="cov-step">المستوى الثالث</span>
+                        <h3>العهد الصارم الشامل</h3>
+                        <p>أقصى درجات الحماية: قفل الصلاة الإلزامي مع درع العفة الدائم وحارس العمليات المزدوج وحماية الأذونات.</p>
+                        <ul class="cov-points">
+                            <li>ختم عهد مشفّر يمنع التحايل أو الإغلاق الإجباري</li>
+                            <li>مصمم لمن حسم أمره لقطع العادات الملهية جذرياً</li>
+                        </ul>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <!-- Unified 3-Platform Download Hub -->
+        <section id="download" class="section download-section">
+            <div class="container">
+                <div class="download-sanctuary fade-in-up">
+                    <div class="section-heading">
+                        <span class="section-kicker">الإصدار الموحد 1.4.0</span>
+                        <h2>حمّل تَوْبَة على <span class="text-gold">جميع أجهزتك الآن</span></h2>
+                        <p>اختر النسخة المناسبة لنظام تشغيلك وابدأ رحلة السكينة والانضباط اليوم.</p>
+                    </div>
+
+                    <div class="platforms-grid">
+                        <!-- Android Card -->
+                        <article class="platform-card" data-os="android">
+                            <div class="plat-top">
+                                <span class="plat-badge" id="badge-android">نسخة الهاتف المحمول</span>
+                                <div class="plat-logo" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="36" height="36" fill="currentColor">
+                                        <path
+                                            d="M17.523 15.341a.96.96 0 0 1-.959-.96c0-.53.43-.96.959-.96.53 0 .96.43.96.96 0 .53-.43.96-.96.96m-11.046 0a.96.96 0 0 1-.96-.96c0-.53.43-.96.96-.96.529 0 .959.43.959.96 0 .53-.43.96-.959.96m11.405-6.02l1.997-3.46a.416.416 0 0 0-.152-.567.416.416 0 0 0-.568.152L17.137 8.95C15.616 8.255 13.868 7.86 12 7.86c-1.868 0-3.616.395-5.137 1.09L4.841 5.446a.416.416 0 0 0-.568-.152.416.416 0 0 0-.152.567l1.997 3.46C2.688 11.186.343 14.658 0 18.761h24c-.343-4.103-2.688-7.575-6.118-9.44" />
+                                    </svg>
+                                </div>
+                                <h3>نسخة الأندرويد</h3>
+                                <p class="plat-specs" dir="ltr">Android 8.0+ • APK • 27.2 MB</p>
+                                <p class="plat-desc">شاشة حظر محصّنة ضد التخطي، درع العفة المحلي، قضاء الفوائت، وحجب الريلز والشورتس.</p>
+                            </div>
+                            <div class="plat-bottom">
+                                <a href="downloads/Tawbah_v1.4.0.apk" class="btn btn-gold btn-block track-download"
+                                    data-platform="android" download>
+                                    تحميل للأندرويد (APK)
+                                </a>
+                                <small class="plat-note">التثبيت المباشر متاح لجميع هواتف أندرويد</small>
+                            </div>
+                        </article>
+
+                        <!-- Windows Card -->
+                        <article class="platform-card" data-os="windows">
+                            <div class="plat-top">
+                                <span class="plat-badge" id="badge-windows">سطح المكتب للويندوز</span>
+                                <div class="plat-logo" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor">
+                                        <path
+                                            d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801" />
+                                    </svg>
+                                </div>
+                                <h3>نسخة الويندوز</h3>
+                                <p class="plat-specs" dir="ltr">Windows 10 & 11 (64-bit) • EXE • 40.4 MB</p>
+                                <p class="plat-desc">قفل متعدد الشاشات وقت الصلاة، حارس عمليات مزدوج، درع الشبكة العائلي، ومنبه راحة العين.</p>
+                            </div>
+                            <div class="plat-bottom">
+                                <a href="downloads/Tawbah_Setup_v1.4.0.exe"
+                                    class="btn btn-gold btn-block track-download" data-platform="windows" download>
+                                    تحميل للويندوز (EXE)
+                                </a>
+                                <small class="plat-note">مثبت رسمي سريع يضبط الإقلاع التلقائي</small>
+                            </div>
+                        </article>
+
+                        <!-- macOS Card -->
+                        <article class="platform-card" data-os="mac">
+                            <div class="plat-top">
+                                <span class="plat-badge" id="badge-mac">جديد رسمياً لنظام الماك</span>
+                                <div class="plat-logo" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="36" height="36" fill="currentColor">
+                                        <path
+                                            d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.96 6.32c.67-.81 1.12-1.94 1-3.07-.96.04-2.13.64-2.82 1.45-.61.7-.115 1.85-.99 2.95 1.08.08 2.14-.52 2.81-1.33" />
+                                    </svg>
+                                </div>
+                                <h3>نسخة الماك</h3>
+                                <p class="plat-specs" dir="ltr">macOS 11+ (Apple Silicon & Intel) • DMG • 44.6 MB</p>
+                                <p class="plat-desc">حزمة Tawbah.app شاملة وموحدة لمعالجات آبل وإنتل مع قفل الكشك وحجب المواقع والشورتس.</p>
+                            </div>
+                            <div class="plat-bottom">
+                                <a href="downloads/Tawbah_macOS_v1.4.0.dmg?b=3"
+                                    class="btn btn-gold btn-block track-download" data-platform="macos" download>
+                                    تحميل للماك (DMG)
+                                </a>
+                                <small class="plat-note">عند الفتح الأول: اسحبه للتطبيقات ثم اختر Open Anyway من الخصوصية والأمان</small>
+                            </div>
+                        </article>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Interactive FAQ Accordion -->
+        <section id="faq" class="section faq-section">
+            <div class="container faq-container">
+                <div class="section-heading fade-in-up">
+                    <span class="section-kicker">أسئلة متكررة</span>
+                    <h2>كل ما تود معرفته <span class="text-gold">بشفافية تامة</span></h2>
+                </div>
+
+                <div class="faq-list fade-in-up">
+                    <details class="faq-item" open>
+                        <summary>هل يجمع برنامج تَوْبَة أي بيانات شخصية أو سجل تصفح؟</summary>
+                        <p>إطلاقاً. جميع سجلات صلواتك وقائمة التطبيقات والمواقع المحجوبة تُحفظ محلياً على جهازك وحده، ولا تغادر جهازك إلا إذا اخترت بنفسك تفعيل النسخ الاحتياطي السحابي الخاص بك على حساب جوجل درايف الشخصي.</p>
+                    </details>
+
+                    <details class="faq-item">
+                        <summary>كيف يختلف عمل البرنامج بين الرجال والنساء؟</summary>
+                        <p>عند اختيار النوع في بداية التثبيت، يضبط البرنامج للرجال تنبيه التبكير لصلاة الجمعة بالمسجد، بينما يضبط للنساء صلاة الظهر بالمنزل ويُظهر لهن بطاقة العذر الشرعي في قسم الصلوات والحماية لإيقاف قفل الصلاة مؤقتاً مع حفظ سلسلة الالتزام كاملة دون انقطاع.</p>
+                    </details>
+
+                    <details class="faq-item">
+                        <summary>لماذا تظهر رسالة تحقق من شركة آبل عند فتح نسخة الماك لأول مرة؟</summary>
+                        <p>لأن تَوْبَة مشروع خيري مجاني بالكامل ولا يعتمد اشتراك شهادات آبل التجارية المدفوعة؛ فقط اسحب البرنامج لمجلد التطبيقات، افتحه مرة واحدة واضغط Done، ثم من إعدادات النظام ← الخصوصية والأمان اضغط Open Anyway لمرة واحدة فقط وسيفتح بعدها دائماً بشكل طبيعي.</p>
+                    </details>
+
+                    <details class="faq-item">
+                        <summary>ماذا يحدث إذا فعّلت خيار حجب المقاطع القصيرة للأبد؟</summary>
+                        <p>عند تفعيل القفل الدائم لمقاطع الشورتس والريلز وتيك توك، يُختم هذا القرار داخل درع العهد المشفّر في النظام بحيث لا يمكن إيقافه لاحقاً حتى من داخل الإعدادات، ليحميك من العودة لدوامة التمرير اللانهائي.</p>
+                    </details>
+                </div>
+            </div>
+        </section>
+
+        <!-- Support & Community Section -->
+        <section id="donate" class="section donate-section">
+            <div class="container">
+                <div class="section-heading fade-in-up">
+                    <span class="section-kicker">شركاء الأجر</span>
+                    <h2>ساهم في استمرار <span class="text-gold">وتطوير تَوْبَة</span></h2>
+                    <p>تَوْبَة مجاني بالكامل وسيبقى كذلك دائماً؛ دعمك يساهم في تطويره وإيصاله لعشرات الآلاف من المسلمين.</p>
+                </div>
+
+                <div class="donate-grid stagger-in">
+                    <!-- InstaPay -->
+                    <article class="donate-card highlight" id="instapay-card" data-clipboard="01032269558">
+                        <span class="donate-badge">الأسرع داخل مصر</span>
+                        <div class="donate-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
+                                <line x1="12" y1="18" x2="12.01" y2="18"></line>
+                            </svg>
+                        </div>
+                        <h3>InstaPay</h3>
+                        <p class="donate-number" dir="ltr">01032269558</p>
+                        <p class="donate-desc">اضغط الزر لنسخ الرقم والتحويل المباشر عبر تطبيق إنستاباي.</p>
+                        <button type="button" class="btn btn-gold btn-block copy-btn" data-cta="instapay">نسخ رقم التحويل</button>
+                    </article>
+
+                    <!-- PayPal -->
+                    <article class="donate-card">
+                        <div class="donate-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path>
+                                <path d="M12 18V6"></path>
+                            </svg>
+                        </div>
+                        <h3>PayPal</h3>
+                        <p class="donate-desc">مساهمة مباشرة آمنة وسريعة من أي دولة حول العالم لدعم تطوير المنظومة.</p>
+                        <a href="https://paypal.me/Saeed3li" target="_blank" rel="noopener noreferrer"
+                            class="btn btn-outline btn-block track-cta" data-cta="paypal">دعم عبر باي بال</a>
+                    </article>
+
+                    <!-- Telegram Community -->
+                    <article class="donate-card">
+                        <div class="donate-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor">
+                                <path
+                                    d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 11.944 0zM17.51 8.65c-.88 3.73-3.03 12.95-3.21 13.84-.11.5-.47.65-.92.38-.63-.42-2.14-1.42-3.32-2.26-1.07-.75-1.57-1.12.01-2.58.37-.34 6.78-6.15 6.9-6.66.02-.06.03-.28-.1-.4-.14-.13-.34-.09-.49-.05-.7.25-11.02 6.94-11.3 7.07-.53.25-1.03.35-1.55.22-.64-.17-1.52-.45-2.27-.69-.92-.3-1.65-.46-1.52-.96.07-.26.39-.53 1.05-.8 4.14-1.8 6.91-2.99 8.29-3.56 3.96-1.63 4.78-1.92 5.32-1.93.12 0 .38.03.55.17.14.12.18.28.2.43-.02.05-.02.1-.03.16z" />
+                            </svg>
+                        </div>
+                        <h3>مجتمع تَوْبَة</h3>
+                        <p class="donate-desc">انضم لقناة تليجرام الرسمية لمتابعة الإصدارات الجديدة ومشاركة اقتراحاتك وتجربتك.</p>
+                        <a href="https://t.me/Tawbahapp" target="_blank" rel="noopener noreferrer"
+                            class="btn btn-outline btn-block track-cta" data-cta="telegram">انضم لقناة تليجرام</a>
+                    </article>
+                </div>
+            </div>
+        </section>
+    </main>
 
     <!-- Toast Notification -->
-    <div id="toast" class="toast">تم النسخ بنجاح! ✅</div>
-
-    <!-- Download Section (All 3 Platforms: Android, Windows, macOS) -->
-    <section id="download" class="download">
-        <div class="container fade-in-up">
-            <div class="download-box glass-card">
-                <span class="badge">الإصدار الموحد 1.4.0</span>
-                <h2>حمّل تَوْبَة على جميع أجهزتك الآن</h2>
-                <p>اختر النسخة المناسبة لنظام تشغيلك وابدأ رحلة التغيير والحفاظ على الصلاة والتركيز.</p>
-
-                <div class="platforms-grid">
-                    <!-- 1. Android Edition -->
-                    <div class="platform-card" data-os="android">
-                        <div class="platform-badge">الأكثر استخداماً للهاتف</div>
-                        <div class="platform-icon">📱</div>
-                        <h3>نسخة الأندرويد</h3>
-                        <p class="platform-meta">Android 8.0+ • حجم خفيف 27.2 MB</p>
-                        <p class="platform-desc">شاشة حظر محصّنة، درع العفة المحلي، قضاء الفوائت، وحجب الريلز والشورتس.</p>
-                        <a href="downloads/Tawbah_v1.4.0.apk" class="btn btn-primary platform-btn track-download" download>
-                            تحميل للأندرويد (APK)
-                        </a>
-                    </div>
-
-                    <!-- 2. Windows Edition -->
-                    <div class="platform-card" data-os="windows">
-                        <div class="platform-badge">نسخة سطح المكتب الكاملة</div>
-                        <div class="platform-icon">💻</div>
-                        <h3>نسخة الويندوز</h3>
-                        <p class="platform-meta">Windows 10 & 11 (64-bit) • 40.4 MB</p>
-                        <p class="platform-desc">قفل متعدد الشاشات، حارس عمليات مزدوج، درع الشبكة العائلي، ومنبه راحة العين.</p>
-                        <a href="downloads/Tawbah_Setup_v1.4.0.exe" class="btn btn-primary platform-btn track-download" id="download-btn" download>
-                            تحميل للويندوز (EXE)
-                        </a>
-                    </div>
-
-                    <!-- 3. macOS Edition -->
-                    <div class="platform-card" data-os="mac">
-                        <div class="platform-badge">جديد رسمياً للماك</div>
-                        <div class="platform-icon">🍎</div>
-                        <h3>نسخة الماك</h3>
-                        <p class="platform-meta">macOS 11+ (Apple Silicon & Intel) • مثبت DMG</p>
-                        <p class="platform-desc">مثبت Tawbah.dmg مباشر شامل لمعالجات آبل وإنتل مع قفل الكشك وحجب المواقع والشورتس.</p>
-                        <a href="downloads/Tawbah_macOS_v1.4.0.dmg?b=3" class="btn btn-primary platform-btn track-download" download>
-                            تحميل للماك (DMG)
-                        </a>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Contact Section -->
-    <section id="contact" class="contact">
-        <div class="container fade-in-up">
-            <div class="contact-box">
-                <h2>تواصل معنا</h2>
-                <p>نحن دائماً نستمع لاقتراحاتكم لتطوير البرنامج</p>
-                <div class="contact-simple-text">
-                    <a href="mailto:Saeed.4designer@gmail.com" class="email-link">
-                        📩 Saeed.4designer@gmail.com
-                    </a>
-                </div>
-            </div>
-        </div>
-    </section>
+    <div id="toast" class="toast" role="status" aria-live="polite">تم نسخ الرقم بنجاح ✓</div>
 
     <!-- Footer -->
-    <footer>
+    <footer class="footer">
         <div class="container">
-            <div class="footer-content">
-                <div class="footer-logo">
-                    <h3>تَوْبَة</h3>
-                    <p>رِجَالٌ لَّا تُلْهِيهِمْ تِجَارَةٌ وَلَا بَيْعٌ عَن ذِكْرِ اللَّهِ</p>
+            <div class="footer-top">
+                <div class="footer-brand">
+                    <div class="brand">
+                        <img src="logo.webp" alt="شعار تَوْبَة" width="42" height="42">
+                        <span class="brand-name">تَوْبَة</span>
+                    </div>
+                    <p class="footer-ayah">﴿ رِجَالٌ لَّا تُلْهِيهِمْ تِجَارَةٌ وَلَا بَيْعٌ عَن ذِكْرِ اللَّهِ ﴾</p>
                 </div>
+
                 <div class="footer-links">
                     <a href="#home">الرئيسية</a>
-                    <a href="#features">المميزات</a>
+                    <a href="#walkthrough">المنظومة</a>
                     <a href="#download">التحميل</a>
-                    <a href="#donate">ادعمنا</a>
-                    <a href="https://github.com/saeedali33/Tawbah/issues" target="_blank">الإبلاغ عن مشكلة</a>
+                    <a href="#faq">الأسئلة الشائعة</a>
+                    <a href="mailto:Saeed.4designer@gmail.com">تواصل معنا</a>
+                    <a href="https://github.com/saeedali33/Tawbah/issues" target="_blank"
+                        rel="noopener noreferrer">الإبلاغ عن مشكلة</a>
                 </div>
             </div>
-            <div class="copyright">
-                <p>تطوير وتصميم <a href="https://github.com/saeedali33" target="_blank">Saeed Ali</a> © 2026 | جميع الحقوق محفوظة</p>
+
+            <div class="footer-bottom">
+                <p>تطوير وتصميم <a href="https://github.com/saeedali33" target="_blank" rel="noopener noreferrer">سعيد علي (Saeed Ali)</a> © 2026 • جميع الحقوق محفوظة</p>
+                <a href="analytics.html" class="admin-footer-link" title="لوحة تحكم التحليلات الخاصة بالإدارة">لوحة التحليلات</a>
             </div>
         </div>
     </footer>
 
+    <script src="config.js"></script>
     <script src="main.js"></script>
 </body>
 
