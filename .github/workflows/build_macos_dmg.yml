@@ -21,24 +21,33 @@ jobs:
           "$UNIV_PY" -m pip install --upgrade pip
           "$UNIV_PY" -m pip install pyinstaller pywebview
 
-      - name: Compile Universal2 Tawbah.app & DMG
+      - name: Compile & Self-Test Universal2 Tawbah.app & DMG
         run: |
           UNIV_PY="/Library/Frameworks/Python.framework/Versions/3.11/bin/python3"
-          mkdir -p /tmp/tawbah_mac_build
-          unzip -q downloads/Tawbah_macOS_v1.4.0.zip -d /tmp/tawbah_mac_build
-          SRC_DIR="/tmp/tawbah_mac_build/Tawbah.app/Contents/Resources"
-          cd "$SRC_DIR"
+          SRC_DIR="/tmp/tawbah_mac_build"
+          rm -rf "$SRC_DIR"
+          mkdir -p "$SRC_DIR/build"
 
-          # Enable universal2 target_arch in Tawbah_macOS.spec
-          "$UNIV_PY" - << 'PYEOF'
-          with open("Tawbah_macOS.spec", "r", encoding="utf-8") as f:
-              spec = f.read()
-          if "target_arch=" not in spec:
-              spec = spec.replace("argv_emulation=False,", "argv_emulation=False,\n    target_arch=os.environ.get('TAWBAH_TARGET_ARCH') or None,")
-              spec = "import os\n" + spec
-              with open("Tawbah_macOS.spec", "w", encoding="utf-8") as f:
-                  f.write(spec)
-          PYEOF
+          # Extract compiled Flutter web & audio/logo assets from existing DMG
+          hdiutil attach downloads/Tawbah_macOS_v1.4.0.dmg -mountpoint /tmp/prev_dmg -nobrowse -readonly
+          if [ -e "/tmp/prev_dmg/Tawbah.app/Contents/Resources/web" ]; then
+            cp -RL "/tmp/prev_dmg/Tawbah.app/Contents/Resources/web" "$SRC_DIR/build/web"
+          else
+            cp -RL "/tmp/prev_dmg/Tawbah.app/Contents/Frameworks/web" "$SRC_DIR/build/web"
+          fi
+          if [ -e "/tmp/prev_dmg/Tawbah.app/Contents/Resources/assets" ]; then
+            cp -RL "/tmp/prev_dmg/Tawbah.app/Contents/Resources/assets" "$SRC_DIR/assets"
+          else
+            cp -RL "/tmp/prev_dmg/Tawbah.app/Contents/Frameworks/assets" "$SRC_DIR/assets"
+          fi
+          hdiutil detach /tmp/prev_dmg -force || true
+
+          # Copy updated macOS Python engine & spec
+          cp .github/macos_src/tawbah_macos_launcher.py "$SRC_DIR/"
+          cp .github/macos_src/Save_Guard_Mac.py "$SRC_DIR/"
+          cp .github/macos_src/Tawbah_macOS.spec "$SRC_DIR/"
+
+          cd "$SRC_DIR"
 
           # Generate Apple .icns icon from logo.png
           ICONSET_DIR="$SRC_DIR/Tawbah.iconset"
@@ -50,7 +59,7 @@ jobs:
           done
           iconutil -c icns "$ICONSET_DIR" -o "assets/logo.icns"
 
-          # Build universal2 (Apple Silicon + Intel) Mach-O Tawbah.app; fallback to native if needed
+          # Build universal2 (Apple Silicon + Intel) Mach-O Tawbah.app
           if ! TAWBAH_TARGET_ARCH=universal2 "$UNIV_PY" -m PyInstaller --noconfirm --clean Tawbah_macOS.spec; then
             echo "Fallback to single-arch native build..."
             "$UNIV_PY" -m PyInstaller --noconfirm --clean Tawbah_macOS.spec
@@ -62,6 +71,11 @@ jobs:
           xattr -cr "dist/Tawbah.app" || true
           codesign --force --deep --sign - "dist/Tawbah.app"
 
+          # Run frozen Mach-O self-test on real macOS to verify all Cocoa/WebKit/Security/UTI frameworks load!
+          SELF_OUT=$("dist/Tawbah.app/Contents/MacOS/Tawbah" --self-test)
+          echo "Frozen binary self-test output: $SELF_OUT"
+          echo "$SELF_OUT" | grep -q "SELF_TEST_OK::1.4.0-mac3"
+
           # Stage DMG with Tawbah.app + /Applications shortcut + first-launch guide
           STAGE_DIR="$SRC_DIR/dist/dmg_stage"
           mkdir -p "$STAGE_DIR"
@@ -70,11 +84,12 @@ jobs:
           cat << 'TXT' > "$STAGE_DIR/طريقة الفتح لأول مرة.txt"
           🕌 برنامج تَوْبَة (Tawbah v1.4.0) لنظام الماك
           ==========================================
-          1. اسحب أيقونة (Tawbah) إلى مجلد التطبيقات (Applications).
-          2. عند فتح البرنامج لأول مرة، قد يظهر تنبيه أمان آبل المعتاد للبرامج المجانية غير المسجلة باشتراك آبل المدفوع:
-             - اضغط (Done / تم) في نافذة التنبيه (لا تضغط Move to Trash).
+          1. اسحب أيقونة (Tawbah) إلى مجلد التطبيقات (Applications) أولاً.
+          2. شغّل (Tawbah) من داخل مجلد التطبيقات (Applications).
+          3. عند فتح البرنامج لأول مرة، إذا ظهر تنبيه أمان آبل المعتاد للبرامج المجانية:
+             - اضغط (Done / تم) في نافذة التنبيه.
              - افتح إعدادات النظام (System Settings) ثم الخصوصية والأمان (Privacy & Security).
-             - انزل لأسفل واضغط (Open Anyway / الفتح على أي حال) ثم بصمة الإصبع، وسيعمل معك دائماً بشكل طبيعي.
+             - انزل لأسفل واضغط (Open Anyway / الفتح على أي حال) ثم بصمة الإصبع، وسيعمل معك دائماً من التطبيقات بشكل طبيعي.
           TXT
 
           hdiutil create \
@@ -87,26 +102,15 @@ jobs:
           codesign --force --sign - "/tmp/Tawbah_macOS_v1.4.0.dmg" || true
           ls -lh "/tmp/Tawbah_macOS_v1.4.0.dmg"
 
-      - name: Publish DMG to Release 1.4.0 and Website Downloads (Remove ZIP)
+      - name: Publish Updated DMG to Release 1.4.0 and Website Downloads
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release upload 1.4.0 /tmp/Tawbah_macOS_v1.4.0.dmg --clobber
-          gh release delete-asset 1.4.0 Tawbah_macOS_v1.4.0.zip --yes || true
-
-          DMG_BYTES=$(stat -f%z "/tmp/Tawbah_macOS_v1.4.0.dmg")
           git config user.name "Tawbah Release Bot"
           git config user.email "actions@github.com"
           git pull --rebase origin main
-          git rm -f downloads/Tawbah_macOS_v1.4.0.zip || true
-
-          if [ "$DMG_BYTES" -lt 98000000 ]; then
-            cp "/tmp/Tawbah_macOS_v1.4.0.dmg" downloads/Tawbah_macOS_v1.4.0.dmg
-            git add downloads/Tawbah_macOS_v1.4.0.dmg
-          else
-            sed -i '' 's|downloads/Tawbah_macOS_v1.4.0.dmg|https://github.com/saeedali33/Tawbah/releases/download/1.4.0/Tawbah_macOS_v1.4.0.dmg|g' index.html main.js update_manifest.json
-            git add index.html main.js update_manifest.json
-          fi
-
-          git commit -m "Publish direct Tawbah_macOS_v1.4.0.dmg and remove ZIP archive"
+          cp "/tmp/Tawbah_macOS_v1.4.0.dmg" downloads/Tawbah_macOS_v1.4.0.dmg
+          git add downloads/Tawbah_macOS_v1.4.0.dmg
+          git commit -m "Update Tawbah_macOS_v1.4.0.dmg with Cocoa reopen fix (1.4.0-mac3)"
           git push origin main
