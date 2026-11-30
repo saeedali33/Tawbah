@@ -13,8 +13,8 @@ document.addEventListener('DOMContentLoaded', () => {
             heroSmartBtn.innerHTML = '<span class="icon">📱</span> تحميل مباشر للأندرويد (v1.4.0)';
             heroSmartBtn.classList.add('track-download');
         } else if (isMac) {
-            heroSmartBtn.href = 'downloads/Tawbah_macOS_v1.4.0.zip';
-            heroSmartBtn.innerHTML = '<span class="icon">🍎</span> تحميل مباشر لنظام الماك (v1.4.0)';
+            heroSmartBtn.href = 'downloads/Tawbah_macOS_v1.4.0.dmg';
+            heroSmartBtn.innerHTML = '<span class="icon">🍎</span> تحميل مباشر لنظام الماك (DMG)';
             heroSmartBtn.classList.add('track-download');
         } else if (isWindows) {
             heroSmartBtn.href = 'downloads/Tawbah_Setup_v1.4.0.exe';
