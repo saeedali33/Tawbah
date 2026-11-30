@@ -57,7 +57,7 @@ document.addEventListener('DOMContentLoaded', () => {
             heroSmartBtn.classList.add('track-download');
             heroSmartBtn.querySelector('span').textContent = 'تحميل مباشر لنظام الماك • DMG';
         } else if (isWindows) {
-            heroSmartBtn.href = 'downloads/Tawbah_Setup_v1.4.0.exe';
+            heroSmartBtn.href = 'downloads/Tawbah_Setup_v1.4.0.exe?b=2';
             heroSmartBtn.setAttribute('data-platform', 'windows');
             heroSmartBtn.setAttribute('download', '');
             heroSmartBtn.classList.add('track-download');
