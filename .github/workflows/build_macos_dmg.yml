@@ -1,0 +1,69 @@
+name: Build Native macOS DMG
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos-dmg:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install PyInstaller & Cocoa WebView dependencies
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install pyinstaller pywebview
+
+      - name: Compile Native Tawbah.app & DMG
+        run: |
+          mkdir -p /tmp/tawbah_mac_build
+          unzip -q downloads/Tawbah_macOS_v1.4.0.zip -d /tmp/tawbah_mac_build
+          SRC_DIR="/tmp/tawbah_mac_build/Tawbah.app/Contents/Resources"
+          cd "$SRC_DIR"
+
+          # Generate Apple .icns icon from logo.png
+          ICONSET_DIR="$SRC_DIR/Tawbah.iconset"
+          mkdir -p "$ICONSET_DIR"
+          for sz in 16 32 128 256 512; do
+            sips -z "$sz" "$sz" "assets/logo.png" --out "$ICONSET_DIR/icon_${sz}x${sz}.png" >/dev/null
+            d=$((sz * 2))
+            sips -z "$d" "$d" "assets/logo.png" --out "$ICONSET_DIR/icon_${sz}x${sz}@2x.png" >/dev/null
+          done
+          iconutil -c icns "$ICONSET_DIR" -o "assets/logo.icns"
+
+          # Build standalone Mach-O Tawbah.app via PyInstaller
+          python3 -m PyInstaller --noconfirm --clean Tawbah_macOS.spec
+
+          # Ad-hoc codesign bundle cleanly for macOS Gatekeeper / Apple Silicon
+          xattr -cr "dist/Tawbah.app" || true
+          codesign --force --deep --sign - "dist/Tawbah.app"
+
+          # Stage DMG with Applications drag-and-drop symlink
+          STAGE_DIR="$SRC_DIR/dist/dmg_stage"
+          mkdir -p "$STAGE_DIR"
+          cp -R "dist/Tawbah.app" "$STAGE_DIR/Tawbah.app"
+          ln -s /Applications "$STAGE_DIR/Applications"
+
+          hdiutil create \
+            -volname "Tawbah v1.4.0" \
+            -srcfolder "$STAGE_DIR" \
+            -ov \
+            -format UDZO \
+            "/tmp/Tawbah_macOS_v1.4.0.dmg"
+
+          ls -lh "/tmp/Tawbah_macOS_v1.4.0.dmg"
+
+      - name: Attach DMG to GitHub Release 1.4.0
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload 1.4.0 /tmp/Tawbah_macOS_v1.4.0.dmg --clobber
