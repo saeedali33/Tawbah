@@ -1,0 +1,30 @@
+{
+  // Cloudflare Workers configuration for Tawbah Official Analytics API
+  "name": "tawbah-analytics-api",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-30",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "placement": {
+    "mode": "smart"
+  },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tawbah-analytics-db",
+      "database_id": "a1da9cd7-4856-4cb6-8221-cc5f059f285e"
+    }
+  ]
+}
