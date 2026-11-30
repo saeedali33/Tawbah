@@ -1,5 +1,36 @@
 document.addEventListener('DOMContentLoaded', () => {
 
+    // --- Smart OS Detection for Hero Button & Platform Cards ---
+    const ua = navigator.userAgent || '';
+    const isAndroid = /Android/i.test(ua);
+    const isMac = /Macintosh|Mac OS X/i.test(ua) && !/iPhone|iPad|iPod/i.test(ua);
+    const isWindows = /Windows/i.test(ua);
+
+    const heroSmartBtn = document.getElementById('hero-smart-btn');
+    if (heroSmartBtn) {
+        if (isAndroid) {
+            heroSmartBtn.href = 'downloads/Tawbah_v1.4.0.apk';
+            heroSmartBtn.innerHTML = '<span class="icon">📱</span> تحميل مباشر للأندرويد (v1.4.0)';
+            heroSmartBtn.classList.add('track-download');
+        } else if (isMac) {
+            heroSmartBtn.href = 'downloads/Tawbah_macOS_v1.4.0.zip';
+            heroSmartBtn.innerHTML = '<span class="icon">🍎</span> تحميل مباشر لنظام الماك (v1.4.0)';
+            heroSmartBtn.classList.add('track-download');
+        } else if (isWindows) {
+            heroSmartBtn.href = 'downloads/Tawbah_Setup_v1.4.0.exe';
+            heroSmartBtn.innerHTML = '<span class="icon">💻</span> تحميل مباشر للويندوز (v1.4.0)';
+            heroSmartBtn.classList.add('track-download');
+        }
+    }
+
+    const detectedOsKey = isAndroid ? 'android' : (isMac ? 'mac' : (isWindows ? 'windows' : ''));
+    if (detectedOsKey) {
+        const activeCard = document.querySelector(`.platform-card[data-os="${detectedOsKey}"]`);
+        if (activeCard) {
+            activeCard.classList.add('recommended-os');
+        }
+    }
+
     // --- Fetch Download Count (GitHub + Web Clicks) ---
     async function setDownloadCount() {
         const downloadCounter = document.getElementById('github-downloads');
@@ -7,7 +38,6 @@ document.addEventListener('DOMContentLoaded', () => {
         
         try {
             let githubTotal = 0;
-            // 1. Fetch GitHub Downloads
             try {
                 const response = await fetch('https://api.github.com/repos/saeedali33/Tawbah/releases');
                 if(response.ok) {
@@ -20,10 +50,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             } catch(e) { console.error('GitHub fetch failed:', e); }
 
-            // 2. Fetch Web Clicks (Persistent Counter)
             let webClicks = 0;
             try {
-                // Using counterapi.dev to keep a persistent click count
                 const counterRes = await fetch('https://api.counterapi.dev/v1/tawbah_app_saeed/downloads');
                 if(counterRes.ok) {
                     const data = await counterRes.json();
@@ -31,12 +59,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             } catch(e) { console.error('CounterAPI fetch failed:', e); }
 
-            // Combine both counts so neither is lost
             let total = githubTotal + webClicks;
-            
             downloadCounter.setAttribute('data-target', total);
             
-            // If animation already started or finished, update directly
             if (downloadCounter.innerText !== '0') {
                 const inc = total / 200;
                 let count = 0;
@@ -57,13 +82,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     setDownloadCount();
     
-    // --- Visual and Persistent Click Tracker for Download Buttons ---
-    const downloadBtns = document.querySelectorAll('a[href*="releases/download"]');
+    // --- Visual and Persistent Click Tracker for All 3 Platform Download Buttons ---
+    const downloadBtns = document.querySelectorAll('.track-download, a[href*="downloads/"], a[href*="releases/download"]');
     downloadBtns.forEach(btn => {
         btn.addEventListener('click', () => {
             const counter = document.getElementById('github-downloads');
             
-            // Fire the API request to permanently log the click
             fetch('https://api.counterapi.dev/v1/tawbah_app_saeed/downloads/up')
                .catch(err => console.error('Failed to update counter:', err));
 
@@ -109,13 +133,9 @@ document.addEventListener('DOMContentLoaded', () => {
             const number = card.getAttribute('data-clipboard');
             
             if (number) {
-                // Copy to clipboard
                 navigator.clipboard.writeText(number).then(() => {
-                    // Show Toast
                     showToast();
-                }).catch(err => {
-                    console.error('Failed to copy text: ', err);
-                    // Fallback creation
+                }).catch(() => {
                     const tempInput = document.createElement('input');
                     tempInput.value = number;
                     document.body.appendChild(tempInput);
@@ -141,7 +161,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const observerOptions = {
         root: null,
         rootMargin: '0px',
-        threshold: 0.15 // Trigger when 15% of element is visible
+        threshold: 0.15
     };
 
     const scrollObserver = new IntersectionObserver((entries, observer) => {
@@ -149,7 +169,6 @@ document.addEventListener('DOMContentLoaded', () => {
             if (entry.isIntersecting) {
                 entry.target.classList.add('is-visible');
                 
-                // If it's a stagger container, add delays to children
                 if(entry.target.classList.contains('stagger-in')) {
                     const children = entry.target.children;
                     for(let i=0; i<children.length; i++) {
@@ -158,12 +177,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                 }
                 
-                // Trigger counter animation if element contains counters
                 if (entry.target.classList.contains('stats') || entry.target.querySelector('.counter')) {
                    startCounters(entry.target);
                 }
                 
-                // Optional: Stop observing after animating once
                 observer.unobserve(entry.target);
             }
         });
@@ -181,14 +198,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (countersStarted || counters.length === 0) return;
         
         countersStarted = true;
-        const speed = 200; // lower is slower
+        const speed = 200;
 
         counters.forEach(counter => {
             const animate = () => {
                 const target = +counter.getAttribute('data-target');
                 const count = +counter.innerText.replace(/\+/g, '');
-                
-                // Increment calculation
                 const inc = target / speed;
 
                 if (count < target) {
@@ -202,18 +217,17 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Ensure smooth scrolling for anchor links
+    // Smooth scrolling for anchor links
     document.querySelectorAll('a[href^="#"]').forEach(anchor => {
         anchor.addEventListener('click', function (e) {
-            e.preventDefault();
             const targetId = this.getAttribute('href');
+            if (!targetId || !targetId.startsWith('#')) return;
+            e.preventDefault();
             if (targetId === '#') return;
             
             const targetElement = document.querySelector(targetId);
             if (targetElement) {
-                // Close mobile menu if open
                 navbar.classList.remove('active');
-                
                 const headerOffset = 80;
                 const elementPosition = targetElement.getBoundingClientRect().top;
                 const offsetPosition = elementPosition + window.pageYOffset - headerOffset;
