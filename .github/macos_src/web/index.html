@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base href="/">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="تطبيق تَوْبَة — رفيق الصلاة والاستقامة">
+
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="tawbah_app">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>تطبيق تَوْبَة | رفيق الصلاة والاستقامة</title>
+  <link rel="manifest" href="manifest.json">
+  <script>
+    /*__TAWBAH_SESSION_TOKEN_INJECT__*/
+    (function () {
+      var token = window.__TAWBAH_TOKEN__ || '';
+
+      // 0. Purge any legacy Service Worker & CacheStorage on 127.0.0.1 so upgrades take effect immediately
+      try {
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.getRegistrations().then(function (regs) {
+            for (var r = 0; r < regs.length; r++) { regs[r].unregister(); }
+          });
+        }
+        if ('caches' in window) {
+          caches.keys().then(function (names) {
+            for (var c = 0; c < names.length; c++) { caches.delete(names[c]); }
+          });
+        }
+      } catch (e) {}
+
+      // 1. Disable DevTools shortcuts (F12, Ctrl+Shift+I/J/C, Ctrl+U, F5) & Right-Click Inspect
+      window.addEventListener('contextmenu', function (e) {
+        e.preventDefault();
+        return false;
+      }, true);
+      window.addEventListener('keydown', function (e) {
+        var k = (e.key || '').toUpperCase();
+        if (
+          k === 'F12' || k === 'F5' ||
+          (e.ctrlKey && e.shiftKey && (k === 'I' || k === 'J' || k === 'C')) ||
+          (e.ctrlKey && (k === 'U' || k === 'R'))
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          return false;
+        }
+      }, true);
+
+      // 2. Automatically attach X-Tawbah-Token to all same-origin /api/ fetch & XHR calls
+      var origFetch = window.fetch;
+      if (origFetch) {
+        window.fetch = function (input, init) {
+          try {
+            var urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+            if (token && (urlStr.indexOf('/api/') !== -1)) {
+              init = init || {};
+              var hdrs = new Headers(init.headers || {});
+              hdrs.set('X-Tawbah-Token', token);
+              init.headers = hdrs;
+            }
+          } catch (e) {}
+          return origFetch.call(this, input, init);
+        };
+      }
+
+      var origXhrOpen = XMLHttpRequest.prototype.open;
+      var origXhrSend = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.open = function (method, url) {
+        this.__tawbahApi = (typeof url === 'string' && url.indexOf('/api/') !== -1);
+        return origXhrOpen.apply(this, arguments);
+      };
+      XMLHttpRequest.prototype.send = function () {
+        if (this.__tawbahApi && token) {
+          try { this.setRequestHeader('X-Tawbah-Token', token); } catch (e) {}
+        }
+        return origXhrSend.apply(this, arguments);
+      };
+
+      // 3. Hydrate localStorage synchronously from disk before Flutter boots
+      var lastSnapshotStr = '';
+      try {
+        var xhr = new XMLHttpRequest();
+        xhr.open('GET', '/api/localStorage', false);
+        xhr.send(null);
+        if (xhr.status === 200 && xhr.responseText) {
+          var diskData = JSON.parse(xhr.responseText);
+          if (diskData && typeof diskData === 'object') {
+            var keys = Object.keys(diskData);
+            for (var i = 0; i < keys.length; i++) {
+              var k = keys[i];
+              if (typeof diskData[k] === 'string') {
+                window.localStorage.setItem(k, diskData[k]);
+              }
+            }
+          }
+        }
+      } catch (e) {}
+
+      function collectStorageMap() {
+        var dump = {};
+        for (var i = 0; i < window.localStorage.length; i++) {
+          var k = window.localStorage.key(i);
+          if (k) dump[k] = window.localStorage.getItem(k);
+        }
+        return dump;
+      }
+
+      var syncTimer = null;
+      function flushToDiskNow() {
+        try {
+          var dump = collectStorageMap();
+          var serialized = JSON.stringify(dump);
+          if (serialized === lastSnapshotStr) return;
+          lastSnapshotStr = serialized;
+          fetch('/api/localStorage', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: serialized
+          }).catch(function () {});
+        } catch (e) {}
+      }
+
+      function scheduleDiskSync() {
+        if (syncTimer) clearTimeout(syncTimer);
+        syncTimer = setTimeout(flushToDiskNow, 200);
+      }
+
+      var origSetItem = Storage.prototype.setItem;
+      var origRemoveItem = Storage.prototype.removeItem;
+      var origClear = Storage.prototype.clear;
+
+      Storage.prototype.setItem = function (k, v) {
+        origSetItem.call(this, k, v);
+        if (this === window.localStorage) scheduleDiskSync();
+      };
+      Storage.prototype.removeItem = function (k) {
+        origRemoveItem.call(this, k);
+        if (this === window.localStorage) scheduleDiskSync();
+      };
+      Storage.prototype.clear = function () {
+        origClear.call(this);
+        if (this === window.localStorage) scheduleDiskSync();
+      };
+
+      // Periodic 3-second diff sweep catches direct property mutations (localStorage[k] = v)
+      setInterval(flushToDiskNow, 3000);
+    })();
+  </script>
+</head>
+<body>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

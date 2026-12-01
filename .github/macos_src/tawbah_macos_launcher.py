@@ -1,14 +1,15 @@
 # -*- coding: utf-8 -*-
 """
-Tawbah Unified macOS Desktop Engine (v1.4.0)
-Full-featured native macOS edition matching Tawbah Android & Windows parity:
-- Mutual process watchdog (Save Guard) & Cocoa Kiosk presentation options during Prayer Lock
-- Dual-layer web shield: Delimited /etc/hosts blocker + IPv4 & IPv6 Family Clean DNS via networksetup
-- /Applications & ~/Applications .app scanner + osascript native picker + killall enforcer
-- Safari, Chrome, Brave, Arc & Edge URL/title Short-Form Video (Shorts/Reels/TikTok) & keyword closer
-- Night Critical Hours Guard & Work-Rest / Eye-Care Dhikr Pomodoro system
-- Native macOS media pause + afplay Adhan player with Fajr gentle volume ramp
-- Persistent ~/Library/Application Support/Tawbah/ storage + LaunchAgents auto-start + HMAC Covenant Seal
+Tawbah Native macOS Engine (v1.4.0 — Pure macOS Architecture)
+Crafted specifically for Apple macOS (Apple Silicon & Intel Universal2):
+- Native AppKit + WKWebView Multi-Display Kiosk Lock (NSScreen.screens() + NSScreenSaverWindowLevel + All Spaces)
+- Main-thread NSApplicationPresentationOptions blocking Cmd+Tab, Cmd+Q, Cmd+W, Force Quit, Dock & Menu Bar
+- Instant Dual-Channel Athan Mute & Lifecycle Watcher (WKScriptMessageHandler + same-origin HTTP + process-exit reaper)
+- Live macOS Menu Bar Status Item (NSStatusBar) with next-prayer countdown & 1-click controls
+- Optional Quiet Menu-Bar Mode (hides Dock icon when main window closes) + NSWorkspace Wake observer
+- Dual-layer macOS Family Shield: /etc/hosts + IPv4/IPv6 Clean DNS via networksetup & Touch ID
+- Safari, Chrome, Brave, Arc & Edge Short-Form Video (Shorts/Reels/TikTok) & keyword closer
+- iCloud Drive 1-Click Backup + IP/Timezone auto-location + Independent macOS DMG Self-Updater
 """
 
 import base64
@@ -45,6 +46,10 @@ except ImportError:
 
 try:
     import AppKit
+    import Foundation
+    import objc
+    import WebKit
+    from PyObjCTools import AppHelper
     HAS_APPKIT = True
 except ImportError:
     HAS_APPKIT = False
@@ -54,7 +59,11 @@ except ImportError:
 # =========================================================================
 
 APP_VERSION = "1.4.0"
-ENGINE_BUILD_ID = "1.4.0-mac3"
+MACOS_BUILD_NUMBER = 10
+ENGINE_BUILD_ID = "1.4.0-mac10"
+MACOS_UPDATE_MANIFEST_URL = "https://raw.githubusercontent.com/saeedali33/Tawbah/main/macos_update.json"
+DEFAULT_MACOS_DMG_URL = "https://saeedali33.github.io/Tawbah/downloads/Tawbah_macOS_v1.4.0.dmg"
+
 PREFERRED_PORTS = [47831, 47832, 47833, 47834, 47835]
 SERVER_PORT = PREFERRED_PORTS[0]
 HOSTS_PATH = "/etc/hosts"
@@ -65,6 +74,7 @@ LAUNCH_AGENT_LABEL = "com.saeedali.tawbah"
 
 HOME_DIR = os.path.expanduser("~")
 DATA_DIR = os.path.join(HOME_DIR, "Library", "Application Support", "Tawbah")
+ICLOUD_DRIVE_ROOT = os.path.join(HOME_DIR, "Library", "Mobile Documents", "com~apple~CloudDocs")
 LAUNCH_AGENTS_DIR = os.path.join(HOME_DIR, "Library", "LaunchAgents")
 LAUNCH_AGENT_PLIST = os.path.join(LAUNCH_AGENTS_DIR, f"{LAUNCH_AGENT_LABEL}.plist")
 USER_PREF_SEAL = os.path.join(HOME_DIR, "Library", "Preferences", ".com.saeedali.tawbah.seal")
@@ -88,13 +98,13 @@ def log_engine_event(msg: str):
     except Exception:
         pass
 
-# Base64-encoded default family-safety blocklist so hosts protection works even offline alongside Family DNS
+
 _FAMILY_FILTER_B64 = (
     "cG9ybmh1Yi5jb208eG54eC5jb208eHZpZGVvcy5jb208eGhhbXN0ZXIuY29tPHlvdXBvcm4uY29t"
     "PHJlZHR1YmUuY29tPGJyYXp6ZXJzLmNvbTxvbmx5ZmFucy5jb208Y2hhdHVyYmF0ZS5jb208c3RyaXBjaGF0LmNvbQ=="
 )
 PERMANENT_FAMILY_DOMAINS = []
-for _base_dom in base64.b64decode(_FAMILY_FILTER_B64).decode("utf-8").split("|"):
+for _base_dom in base64.b64decode(_FAMILY_FILTER_B64).decode("utf-8").split("<"):
     if _base_dom:
         PERMANENT_FAMILY_DOMAINS.append(_base_dom)
         PERMANENT_FAMILY_DOMAINS.append("www." + _base_dom)
@@ -145,6 +155,25 @@ ARABIC_PRAYER_NAMES = {
     "Isha": "صلاة العشاء",
 }
 
+TIMEZONE_CITY_FALLBACKS = {
+    "Africa/Cairo": (30.0444, 31.2357, "Cairo"),
+    "Asia/Riyadh": (24.7136, 46.6753, "Riyadh"),
+    "Asia/Dubai": (25.2048, 55.2708, "Dubai"),
+    "Asia/Kuwait": (29.3759, 47.9774, "Kuwait"),
+    "Asia/Qatar": (25.2854, 51.5310, "Doha"),
+    "Asia/Bahrain": (26.2285, 50.5860, "Manama"),
+    "Asia/Muscat": (23.5880, 58.3829, "Muscat"),
+    "Asia/Amman": (31.9454, 35.9284, "Amman"),
+    "Asia/Jerusalem": (31.7683, 35.2137, "Jerusalem"),
+    "Asia/Gaza": (31.5017, 34.4668, "Gaza"),
+    "Africa/Casablanca": (33.5731, -7.5898, "Casablanca"),
+    "Africa/Algiers": (36.7538, 3.0588, "Algiers"),
+    "Africa/Tunis": (36.8065, 10.1815, "Tunis"),
+    "Europe/Istanbul": (41.0082, 28.9784, "Istanbul"),
+    "Europe/London": (51.5072, -0.1276, "London"),
+    "America/New_York": (40.7128, -74.0060, "New York"),
+}
+
 
 def resource_path(relative_path: str) -> str:
     if getattr(sys, "frozen", False):
@@ -152,7 +181,6 @@ def resource_path(relative_path: str) -> str:
         cand = os.path.join(base, relative_path)
         if os.path.exists(cand):
             return cand
-        # Check inside macOS .app Contents/Resources
         res_dir = os.path.abspath(os.path.join(os.path.dirname(sys.executable), "..", "Resources"))
         cand2 = os.path.join(res_dir, relative_path)
         if os.path.exists(cand2):
@@ -195,14 +223,14 @@ def run_osascript(script: str, timeout: float = 5.0) -> str:
 
 
 def run_privileged_shell(shell_cmd: str) -> bool:
-    """Runs a shell command directly if root, or via standard macOS Administrator Touch ID / password prompt."""
+    """Runs a shell command directly if root, or via native macOS Touch ID / password prompt."""
     try:
         if is_admin():
-            res = subprocess.run(["/bin/sh", "-c", shell_cmd], capture_output=True, timeout=20)
+            res = subprocess.run(["/bin/sh", "-c", shell_cmd], capture_output=True, timeout=30)
             return res.returncode == 0
         escaped = shell_cmd.replace("\\", "\\\\").replace('"', '\\"')
         osa = f'do shell script "{escaped}" with administrator privileges'
-        res = subprocess.run(["osascript", "-e", osa], capture_output=True, timeout=60)
+        res = subprocess.run(["osascript", "-e", osa], capture_output=True, timeout=90)
         return res.returncode == 0
     except Exception:
         return False
@@ -264,6 +292,10 @@ DEFAULT_STATE = {
     "work_break_enabled": False,
     "work_minutes": 45,
     "break_minutes": 1,
+    # macOS Exclusive Preferences
+    "hide_dock_when_closed": False,
+    "menu_bar_countdown_enabled": True,
+    "automation_granted_cached": False,
     "clean_exit_allowed": False,
     "uninstall_in_progress": False,
 }
@@ -279,11 +311,26 @@ PRAYER_SCHEDULE = {
     "Isha": "18:36",
 }
 
+MAC_UPDATE_STATE = {
+    "hasUpdate": False,
+    "latestVersion": APP_VERSION,
+    "latestBuildNumber": MACOS_BUILD_NUMBER,
+    "dmgUrl": DEFAULT_MACOS_DMG_URL,
+    "changelog": "",
+    "updating": False,
+    "progress": 0.0,
+    "statusText": "",
+    "error": "",
+    "notifiedBuild": 0,
+    "lastCheckedAt": 0.0,
+}
+
 CURRENT_LOCK_PROCESS = None
 CURRENT_INQUIRY_PROCESS = None
 CURRENT_WORKBREAK_PROCESS = None
 ACTIVE_LOCK_END_MONOTONIC = 0.0
 ACTIVE_LOCK_IS_TEST = True
+ACTIVE_LOCK_PRAYER_NAME = "صلاة الظهر"
 API_SECRET_TOKEN = secrets.token_hex(32)
 PENDING_PRAYER_ANSWERS = []
 PENDING_LAUNCH_ACTION = None
@@ -406,7 +453,7 @@ def load_state():
             else:
                 recompute_astronomical_schedule()
         except Exception as e:
-            print("macOS state load error:", e)
+            log_engine_event(f"macOS state load error: {e}")
         NEXT_WORK_BREAK_TS = time.time() + int(STATE.get("work_minutes", 45)) * 60
         save_state()
 
@@ -431,19 +478,25 @@ def save_state():
             os.replace(tmp_path, CONFIG_FILE)
             write_secondary_covenant_seal()
         except Exception as e:
-            print("macOS state save error:", e)
+            log_engine_event(f"macOS state save error: {e}")
 
 
 def load_local_storage_mirror() -> dict:
+    d = {}
     try:
         if os.path.exists(LOCAL_STORAGE_FILE):
             with open(LOCAL_STORAGE_FILE, "r", encoding="utf-8") as f:
-                d = json.load(f)
-            if isinstance(d, dict):
-                return d
+                loaded = json.load(f)
+            if isinstance(loaded, dict):
+                d = loaded
     except Exception:
-        pass
-    return {}
+        d = {}
+    if "flutter.app_language_code" not in d:
+        lang = str(STATE.get("language_code", "ar") or "ar")
+        if lang not in ("ar", "en"):
+            lang = "ar"
+        d["flutter.app_language_code"] = json.dumps(lang)
+    return d
 
 
 def save_local_storage_mirror(data: dict):
@@ -459,11 +512,11 @@ def save_local_storage_mirror(data: dict):
             json.dump(data, f, ensure_ascii=False)
         os.replace(tmp_path, LOCAL_STORAGE_FILE)
     except Exception as e:
-        print("LocalStorage mirror save error:", e)
+        log_engine_event(f"LocalStorage mirror save error: {e}")
 
 
 # =========================================================================
-# Multi-Method Astronomical Prayer Calculator
+# Multi-Method Astronomical Prayer Calculator & Next-Prayer Helper
 # =========================================================================
 
 def calculate_astronomical_prayer_times(params: dict = None, date: datetime.date = None) -> dict:
@@ -544,11 +597,52 @@ def recompute_astronomical_schedule():
         with open(SCHEDULE_FILE, "w", encoding="utf-8") as sf:
             json.dump(PRAYER_SCHEDULE, sf, ensure_ascii=False, indent=2)
     except Exception as e:
-        print("Schedule recompute error:", e)
+        log_engine_event(f"Schedule recompute error: {e}")
+
+
+def compute_next_prayer_summary() -> tuple:
+    """Returns (short_ar_name, hh_mm_countdown, full_menu_line) for the macOS Menu Bar."""
+    now = datetime.datetime.now()
+    is_female = str(STATE.get("calc_params", {}).get("userGender", "male")) == "female"
+    short_names = {
+        "Fajr": "الفجر",
+        "Dhuhr": "الجمعة" if (now.weekday() == 4 and not is_female) else "الظهر",
+        "Asr": "العصر",
+        "Maghrib": "المغرب",
+        "Isha": "العشاء",
+    }
+    candidates = []
+    for k in ("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"):
+        t_str = PRAYER_SCHEDULE.get(k)
+        if not t_str or ":" not in t_str:
+            continue
+        try:
+            hh, mm = map(int, t_str.split(":"))
+            dt = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
+            if dt > now:
+                candidates.append((dt, short_names[k], t_str))
+        except Exception:
+            pass
+    if not candidates:
+        t_str = PRAYER_SCHEDULE.get("Fajr", "04:45")
+        try:
+            hh, mm = map(int, t_str.split(":"))
+        except Exception:
+            hh, mm = 4, 45
+        dt = (now + datetime.timedelta(days=1)).replace(hour=hh, minute=mm, second=0, microsecond=0)
+        candidates.append((dt, "الفجر", t_str))
+
+    candidates.sort(key=lambda x: x[0])
+    target_dt, s_name, clock_str = candidates[0]
+    rem_sec = max(0, int((target_dt - now).total_seconds()))
+    rem_h = rem_sec // 3600
+    rem_m = (rem_sec % 3600) // 60
+    cd_str = f"{rem_h:02d}:{rem_m:02d}"
+    return s_name, cd_str, f"الصلاة القادمة: {s_name} ({clock_str}) • باقي {cd_str}"
 
 
 # =========================================================================
-# Native macOS Audio Player (afplay + osascript Media Stopper)
+# Native macOS Audio Player (afplay + Guaranteed Stop & Media Pause)
 # =========================================================================
 
 def stop_system_media_playback():
@@ -590,6 +684,7 @@ class MacOSAthanAudioEngine:
         self.stop()
         mp3_path = self._resolve_audio_path(athan_key)
         if not os.path.exists(mp3_path):
+            log_engine_event(f"Audio file missing: {mp3_path}")
             return
         with self._lock:
             try:
@@ -615,7 +710,8 @@ class MacOSAthanAudioEngine:
 
                     self._fade_thread = threading.Thread(target=ramp, daemon=True)
                     self._fade_thread.start()
-            except Exception:
+            except Exception as e:
+                log_engine_event(f"afplay start error: {e}")
                 self._proc = None
 
     def stop(self):
@@ -623,15 +719,30 @@ class MacOSAthanAudioEngine:
             if self._proc is not None and self._proc.poll() is None:
                 try:
                     self._proc.terminate()
+                    self._proc.wait(timeout=0.4)
                 except Exception:
-                    pass
+                    try:
+                        self._proc.kill()
+                    except Exception:
+                        pass
             self._proc = None
+            # Also reap any orphaned afplay child playing Tawbah audio
+            try:
+                subprocess.run(
+                    ["pkill", "-9", "-f", "afplay.*adhan"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+            except Exception:
+                pass
             if self._saved_vol is not None:
-                try:
-                    run_osascript(f"set volume output volume {self._saved_vol}", 2.0)
-                except Exception:
-                    pass
+                saved = self._saved_vol
                 self._saved_vol = None
+                threading.Thread(
+                    target=run_osascript,
+                    args=(f"set volume output volume {saved}", 2.0),
+                    daemon=True,
+                ).start()
 
     @property
     def is_playing(self) -> bool:
@@ -642,8 +753,37 @@ class MacOSAthanAudioEngine:
 ATHAN_ENGINE = MacOSAthanAudioEngine()
 
 
+def spawn_lock_subprocess_with_athan_watcher(prayer_name: str, duration_seconds: int, is_test: bool):
+    """Spawns the native Cocoa Kiosk Lock subprocess and guarantees Athan stops whenever lock exits."""
+    global CURRENT_LOCK_PROCESS, ACTIVE_LOCK_IS_TEST, ACTIVE_LOCK_END_MONOTONIC, ACTIVE_LOCK_PRAYER_NAME
+    if CURRENT_LOCK_PROCESS and CURRENT_LOCK_PROCESS.poll() is None:
+        try:
+            CURRENT_LOCK_PROCESS.terminate()
+        except Exception:
+            pass
+    ACTIVE_LOCK_PRAYER_NAME = prayer_name
+    ACTIVE_LOCK_IS_TEST = bool(is_test)
+    ACTIVE_LOCK_END_MONOTONIC = time.monotonic() + duration_seconds
+    cmd = get_launcher_cmd() + [
+        "--lock", prayer_name, str(duration_seconds), str(int(bool(is_test))), str(SERVER_PORT), API_SECRET_TOKEN
+    ]
+    proc = subprocess.Popen(cmd)
+    CURRENT_LOCK_PROCESS = proc
+
+    def _reaper():
+        try:
+            proc.wait()
+        except Exception:
+            pass
+        if CURRENT_LOCK_PROCESS is proc:
+            ATHAN_ENGINE.stop()
+
+    threading.Thread(target=_reaper, daemon=True).start()
+    return proc
+
+
 # =========================================================================
-# Dual-Layer macOS Web Shield: /etc/hosts + networksetup Family DNS
+# Dual-Layer macOS Web Shield, Location, Automation & Self-Updater
 # =========================================================================
 
 def is_minute_in_window(now_min: int, start_min: int, end_min: int) -> bool:
@@ -683,6 +823,170 @@ def is_prayer_lock_running() -> bool:
 
 def is_sharia_excuse_active() -> bool:
     return int(STATE.get("sharia_excuse_until_ms", 0)) > int(time.time() * 1000)
+
+
+def check_macos_automation_permission(interactive: bool = False) -> bool:
+    try:
+        res = subprocess.run(
+            ["osascript", "-e", 'tell application "System Events" to get name of first process whose frontmost is true'],
+            capture_output=True,
+            text=True,
+            timeout=4.0,
+        )
+        ok = res.returncode == 0 and bool((res.stdout or "").strip())
+        with STATE_LOCK:
+            STATE["automation_granted_cached"] = ok
+            save_state()
+        if not ok and interactive:
+            subprocess.Popen(
+                ["open", "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        return ok
+    except Exception:
+        return False
+
+
+def detect_macos_location() -> dict:
+    """Detects city coordinates on macOS via privacy-safe IP lookup with /etc/localtime offline fallback."""
+    for url in ("https://ipwho.is/", "https://ipapi.co/json/"):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "TawbahMacOS/1.4"})
+            with urllib.request.urlopen(req, timeout=3.5) as resp:
+                d = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            lat = d.get("latitude")
+            lng = d.get("longitude")
+            if lat is not None and lng is not None and d.get("success", True) is not False:
+                return {
+                    "success": True,
+                    "lat": float(lat),
+                    "lng": float(lng),
+                    "city": str(d.get("city", "")),
+                    "source": "network",
+                }
+        except Exception:
+            continue
+
+    # Offline fallback via macOS timezone symlink (/var/db/timezone/zoneinfo/...)
+    try:
+        real_tz = os.path.realpath("/etc/localtime")
+        for tz_key, (lat, lng, cname) in TIMEZONE_CITY_FALLBACKS.items():
+            if tz_key in real_tz:
+                return {"success": True, "lat": lat, "lng": lng, "city": cname, "source": "timezone"}
+    except Exception:
+        pass
+    return {"success": False, "error": "unavailable"}
+
+
+def check_macos_remote_update(notify_user: bool = True) -> dict:
+    try:
+        req = urllib.request.Request(
+            f"{MACOS_UPDATE_MANIFEST_URL}?t={int(time.time())}",
+            headers={"User-Agent": "TawbahMacOSUpdater/1.4", "Cache-Control": "no-cache"},
+        )
+        with urllib.request.urlopen(req, timeout=6.0) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        remote_build = int(data.get("macBuildNumber", data.get("buildNumber", MACOS_BUILD_NUMBER)))
+        remote_ver = str(data.get("version", APP_VERSION))
+        dmg_url = str(data.get("macosUrl", data.get("dmgUrl", DEFAULT_MACOS_DMG_URL)))
+        changelog = str(data.get("changelog", ""))
+        has_upd = remote_build > MACOS_BUILD_NUMBER
+        MAC_UPDATE_STATE.update({
+            "hasUpdate": has_upd,
+            "latestVersion": remote_ver,
+            "latestBuildNumber": remote_build,
+            "dmgUrl": dmg_url,
+            "changelog": changelog,
+            "lastCheckedAt": time.time(),
+        })
+        if has_upd and notify_user and MAC_UPDATE_STATE.get("notifiedBuild") != remote_build:
+            MAC_UPDATE_STATE["notifiedBuild"] = remote_build
+            show_desktop_toast(f"يتوفر تحديث جديد لنسخة الماك ({remote_ver}) — افتح قسم الحماية للتثبيت التلقائي بضغطة واحدة")
+    except Exception as e:
+        log_engine_event(f"macOS update check failed: {e}")
+    return dict(MAC_UPDATE_STATE)
+
+
+def run_macos_self_update_worker(dmg_url: str = None):
+    if MAC_UPDATE_STATE.get("updating"):
+        return
+    target_url = (dmg_url or MAC_UPDATE_STATE.get("dmgUrl") or DEFAULT_MACOS_DMG_URL).strip()
+    MAC_UPDATE_STATE.update({
+        "updating": True,
+        "progress": 4.0,
+        "statusText": "جاري الاتصال بخادم التحديث لتحميل حزمة الماك...",
+        "error": "",
+    })
+    tmp_dmg = "/tmp/Tawbah_macOS_Update.dmg"
+    mnt_dir = "/tmp/tawbah_macos_upd_mnt"
+    try:
+        req = urllib.request.Request(target_url, headers={"User-Agent": "TawbahMacOSUpdater/1.4"})
+        with urllib.request.urlopen(req, timeout=60) as resp, open(tmp_dmg, "wb") as out_f:
+            total = int(resp.headers.get("Content-Length", 0) or (45 * 1024 * 1024))
+            downloaded = 0
+            while True:
+                chunk = resp.read(65536)
+                if not chunk:
+                    break
+                out_f.write(chunk)
+                downloaded += len(chunk)
+                pct = min(82.0, 5.0 + (downloaded / max(1, total)) * 77.0)
+                MAC_UPDATE_STATE["progress"] = round(pct, 1)
+                MAC_UPDATE_STATE["statusText"] = "جاري تحميل حزمة الماك الجديدة..."
+
+        MAC_UPDATE_STATE["progress"] = 86.0
+        MAC_UPDATE_STATE["statusText"] = "جاري فتح حزمة التحديث وفحصها..."
+        subprocess.run(["hdiutil", "detach", mnt_dir, "-force"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        os.makedirs(mnt_dir, exist_ok=True)
+        att = subprocess.run(
+            ["hdiutil", "attach", tmp_dmg, "-mountpoint", mnt_dir, "-nobrowse", "-readonly"],
+            capture_output=True,
+            timeout=30,
+        )
+        src_app = os.path.join(mnt_dir, "Tawbah.app")
+        if att.returncode != 0 or not os.path.exists(src_app):
+            raise RuntimeError("تعذر تركيب ملف DMG المحمّل")
+
+        MAC_UPDATE_STATE["progress"] = 93.0
+        MAC_UPDATE_STATE["statusText"] = "جاري تثبيت النسخة الجديدة في مجلد التطبيقات..."
+        dest_app = "/Applications/Tawbah.app"
+        if os.access("/Applications", os.W_OK):
+            subprocess.run(["rm", "-rf", dest_app], check=False)
+            cp_res = subprocess.run(["ditto", src_app, dest_app], capture_output=True, timeout=45)
+            ok_copy = (cp_res.returncode == 0)
+        else:
+            ok_copy = run_privileged_shell(f'rm -rf "{dest_app}" && ditto "{src_app}" "{dest_app}" && xattr -cr "{dest_app}"')
+        subprocess.run(["xattr", "-cr", dest_app], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(["hdiutil", "detach", mnt_dir, "-force"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+        if not ok_copy:
+            raise RuntimeError("لم يتم منح الإذن لنسخ التحديث داخل /Applications")
+
+        MAC_UPDATE_STATE["progress"] = 100.0
+        MAC_UPDATE_STATE["statusText"] = "اكتمل التحديث! جاري إعادة تشغيل برنامج تَوْبَة..."
+        show_desktop_toast("تم تحديث برنامج تَوْبَة لنظام الماك بنجاح — جاري إعادة التشغيل")
+        with STATE_LOCK:
+            STATE["clean_exit_allowed"] = True
+            save_state()
+        subprocess.run(["killall", "-9", GUARD_BIN_NAME], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        ATHAN_ENGINE.stop()
+        subprocess.Popen(
+            ["/bin/sh", "-c", f'sleep 1.0 && open "{dest_app}"'],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            close_fds=True,
+        )
+        time.sleep(0.2)
+        os._exit(0)
+    except Exception as e:
+        log_engine_event(f"Self-update error: {e}")
+        subprocess.run(["hdiutil", "detach", mnt_dir, "-force"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        MAC_UPDATE_STATE.update({
+            "updating": False,
+            "error": str(e),
+            "statusText": "تعذر إكمال التحديث التلقائي",
+        })
 
 
 def compute_desired_hosts_domains() -> list:
@@ -895,7 +1199,6 @@ def enforce_apps_and_browser_rules():
     custom_perm = bool(STATE.get("custom_permanent"))
     shorts_on = bool(STATE.get("shorts_block_enabled")) or bool(STATE.get("shorts_block_permanent"))
 
-    # 1. Enforce blocked macOS applications & Night Guard browsers
     targets = set()
     if custom_perm or focus_on or prayer_on or night_on:
         for app in STATE.get("blocked_packages", []):
@@ -920,7 +1223,6 @@ def enforce_apps_and_browser_rules():
         except Exception:
             pass
 
-    # 2. Enforce Browser Tab Keywords & Short-Form Infinite Video on Safari / Chrome / Brave / Arc / Edge
     if shorts_on or custom_perm or focus_on or int(STATE.get("mode", 0)) == 2:
         front_app = run_osascript(
             'tell application "System Events" to get name of first application process whose frontmost is true',
@@ -1020,19 +1322,20 @@ def ensure_autostart_scheduled():
 
 
 # =========================================================================
-# Autonomous Background Daemon (Prayers, Notifications, Work Break, Watchdog)
+# Autonomous Background Daemon (Prayers, Menu Bar Refresh, Auto-Update)
 # =========================================================================
 
 def show_desktop_toast(message: str):
     safe_msg = message.replace("\\", "\\\\").replace('"', '\\"')
-    script = f'display notification "{safe_msg}" with title "تطبيق تَوْبَة"'
+    script = f'display notification "{safe_msg}" with title "تَوْبَة لنظام الماك"'
     threading.Thread(target=run_osascript, args=(script, 3.0), daemon=True).start()
 
 
 def background_daemon_loop():
-    global CURRENT_LOCK_PROCESS, CURRENT_INQUIRY_PROCESS, CURRENT_WORKBREAK_PROCESS
-    global NEXT_WORK_BREAK_TS, ACTIVE_LOCK_END_MONOTONIC, ACTIVE_LOCK_IS_TEST
+    global CURRENT_INQUIRY_PROCESS, CURRENT_WORKBREAK_PROCESS, NEXT_WORK_BREAK_TS
     last_day = None
+    boot_ts = time.monotonic()
+    did_initial_update_check = False
 
     while True:
         try:
@@ -1044,9 +1347,18 @@ def background_daemon_loop():
                 recompute_astronomical_schedule()
                 last_day = today_str
 
+            # Automatic independent macOS update check (25s after launch, then every 6 hours)
+            if not did_initial_update_check and (time.monotonic() - boot_ts) >= 25.0:
+                did_initial_update_check = True
+                threading.Thread(target=check_macos_remote_update, args=(True,), daemon=True).start()
+            elif did_initial_update_check and (time.time() - float(MAC_UPDATE_STATE.get("lastCheckedAt", 0))) >= 6 * 3600:
+                MAC_UPDATE_STATE["lastCheckedAt"] = time.time()
+                threading.Thread(target=check_macos_remote_update, args=(True,), daemon=True).start()
+
             ensure_save_guard_running()
             sync_hosts_rules(force=False, interactive_prompt=False)
             enforce_apps_and_browser_rules()
+            schedule_menubar_title_refresh()
 
             excuse_active = is_sharia_excuse_active()
             jam_skipped = {
@@ -1079,7 +1391,7 @@ def background_daemon_loop():
                     if 0 < secs_to_lock <= 300 and pre_tag not in PRE_NOTIFIED_TODAY:
                         PRE_NOTIFIED_TODAY.add(pre_tag)
                         mins_rem = max(1, int(math.ceil(secs_to_lock / 60.0)))
-                        show_desktop_toast(f"🕌 باقي {mins_rem} دقائق على موعد {effective_arabic} — تهيّأ للقاء الله")
+                        show_desktop_toast(f"🕌 باقي {mins_rem} دقائق على موعد {effective_arabic} — احفظ عملك وتهيّأ للصلاة")
 
                     lock_tag = f"{today_str}_{p_key}_lock"
                     inquiry_tag = f"{today_str}_{p_key}_inquiry"
@@ -1091,14 +1403,11 @@ def background_daemon_loop():
                         if mode in (1, 2):
                             if not is_prayer_lock_running():
                                 duration = max(15, int((inquiry_dt - now).total_seconds()))
-                                ACTIVE_LOCK_END_MONOTONIC = time.monotonic() + duration
-                                ACTIVE_LOCK_IS_TEST = False
                                 if first_trigger:
                                     stop_system_media_playback()
                                     gentle = (p_key == "Fajr") and bool(STATE.get("fajr_gentle_wake", True))
                                     ATHAN_ENGINE.play(STATE.get("selected_athan", "adhan_makkah"), gentle_fade=gentle)
-                                cmd = get_launcher_cmd() + ["--lock", effective_arabic, str(duration), "0", str(SERVER_PORT), API_SECRET_TOKEN]
-                                CURRENT_LOCK_PROCESS = subprocess.Popen(cmd)
+                                spawn_lock_subprocess_with_athan_watcher(effective_arabic, duration, is_test=False)
                                 sync_hosts_rules(force=True, interactive_prompt=False)
                         elif first_trigger:
                             gentle = (p_key == "Fajr") and bool(STATE.get("fajr_gentle_wake", True))
@@ -1130,97 +1439,248 @@ def background_daemon_loop():
                         CURRENT_WORKBREAK_PROCESS = subprocess.Popen(cmd)
 
         except Exception as e:
-            print("macOS daemon loop error:", e)
+            log_engine_event(f"macOS daemon loop error: {e}")
 
         time.sleep(3)
 
 
 # =========================================================================
-# HTML Templates: Strict Lock Screen, Work Break Screen & Floating Inquiry
+# Pure macOS Sanctuary HTML Templates (Served Same-Origin + Native Bridge)
 # =========================================================================
 
-def get_lock_screen_html(prayer_name: str, duration_seconds: int, is_test: bool, port: int, pinned_contacts: list, token: str = "") -> str:
-    contacts_html = ""
-    if pinned_contacts:
-        chips = "".join(
-            f'<span style="background:rgba(255,255,255,0.08);border:1px solid rgba(214,173,97,0.35);'
-            f'border-radius:20px;padding:5px 14px;font-size:13px;color:#EED7A1;">'
-            f'📞 {c.get("name","")}: {c.get("number","")}</span>'
-            for c in pinned_contacts[:3]
-        )
-        contacts_html = f'<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:22px;">{chips}</div>'
+def get_lock_screen_html(prayer_name: str, duration_seconds: int, is_test: bool, port: int, token: str = "", is_secondary_screen: bool = False) -> str:
+    mosque_svg = (
+        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#EED7A1" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M12 3c-2.5 2.4-4 4.7-4 7h8c0-2.3-1.5-4.6-4-7z"/>'
+        '<path d="M5 10h14v10H5z"/><path d="M10 20v-4a2 2 0 0 1 4 0v4"/><path d="M12 2v1"/>'
+        '</svg>'
+    )
+    mute_svg = (
+        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>'
+        '<line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>'
+        '</svg>'
+    )
+    test_btn = (
+        '<button class="exit-btn" onclick="finishLock()">إنهاء المعاينة الفورية (وضع الاختبار)</button>'
+        if is_test else ""
+    )
+    badge_text = "شاشة إضافية مقفلة لأداء الصلاة" if is_secondary_screen else "حان الآن موعد الوقوف بين يدي الله"
+    sub_text = (
+        "أقِم صلاتك بخشوع • تُفتح جميع شاشات الماك تلقائياً فور انتهاء الوقت"
+        if is_secondary_screen
+        else "تم قفل شاشة الماك بالكامل لأداء الفريضة • تقبّل الله طاعتكم وصالح دعائكم"
+    )
 
-    return f"""<!DOCTYPE html>
+    template = """<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <title>شاشة حظر الصلاة | تَوْبَة</title>
+    <title>شاشة حظر الصلاة | تَوْبَة لنظام الماك</title>
     <style>
-        * {{ margin: 0; padding: 0; box-sizing: border-box; }}
-        body {{
-            background: radial-gradient(circle at center, #0F2E25 0%, #061713 100%);
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body {
+            background: radial-gradient(circle at 50% 38%, #123E32 0%, #071A15 64%, #04110E 100%);
             color: #FFFFFF;
-            font-family: -apple-system, BlinkMacSystemFont, 'Cairo', sans-serif;
-            height: 100vh; width: 100vw; overflow: hidden;
-            display: flex; flex-direction: column; justify-content: center; align-items: center;
-            user-select: none; -webkit-user-select: none;
-        }}
-        .top-bar {{ position: fixed; top: 24px; left: 28px; z-index: 10; }}
-        .mute-btn {{
-            background: rgba(255, 255, 255, 0.08); color: #E2E8F0;
-            border: 1px solid rgba(255, 255, 255, 0.22);
-            padding: 8px 18px; border-radius: 20px; font-size: 13px; font-weight: bold; cursor: pointer;
-        }}
-        .badge {{
-            background: rgba(214, 173, 97, 0.15); border: 1px solid #D6AD61; color: #EED7A1;
-            padding: 8px 24px; border-radius: 30px; font-size: 15px; font-weight: bold; margin-bottom: 22px;
-        }}
-        h1 {{ font-size: 40px; color: #FFFFFF; margin-bottom: 8px; font-weight: 800; text-align: center; }}
-        .sub {{ color: #9DBBB3; font-size: 16px; margin-bottom: 32px; text-align: center; }}
-        .timer-container {{
-            position: relative; width: 240px; height: 240px;
-            display: flex; justify-content: center; align-items: center; margin-bottom: 28px;
-        }}
-        .timer-svg {{ position: absolute; top: 0; left: 0; transform: rotate(-90deg); width: 240px; height: 240px; }}
-        .circle-bg {{ fill: none; stroke: rgba(255, 255, 255, 0.08); stroke-width: 10; }}
-        .circle-progress {{
-            fill: none; stroke: #D6AD61; stroke-width: 10; stroke-linecap: round;
-            stroke-dasharray: 691; stroke-dashoffset: 0; transition: stroke-dashoffset 1s linear;
-        }}
-        .timer-text {{ font-size: 46px; font-weight: 800; color: #FFFFFF; letter-spacing: 2px; z-index: 2; }}
-        .verse-box {{
-            background: rgba(0, 0, 0, 0.32); border: 1px solid rgba(214, 173, 97, 0.28);
-            border-radius: 16px; padding: 16px 36px; max-width: 680px; text-align: center;
-            font-size: 20px; color: #F3E5AB; line-height: 1.8; min-height: 80px;
-            display: flex; align-items: center; justify-content: center; margin-bottom: 24px;
-        }}
-        .exit-btn {{
-            background: #C62828; color: #FFFFFF; border: none; padding: 12px 32px;
-            border-radius: 12px; font-size: 15px; font-weight: bold; cursor: pointer; margin-bottom: 20px;
-        }}
-        .signature {{ color: #8AB0A5; font-size: 13px; }}
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Arabic', 'Geeza Pro', 'Cairo', sans-serif;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: clamp(38px, 5vh, 56px) clamp(24px, 4vw, 56px) clamp(24px, 3.5vh, 42px);
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .topbar {
+            position: fixed;
+            top: clamp(32px, 4.4vh, 46px);
+            left: clamp(24px, 3.2vw, 44px);
+            right: clamp(24px, 3.2vw, 44px);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+        }
+        .brand-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 18px;
+            border-radius: 999px;
+            background: rgba(214, 173, 97, 0.12);
+            border: 1px solid rgba(214, 173, 97, 0.34);
+            color: #EED7A1;
+            font-size: 13.5px;
+            font-weight: 700;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+        .mute-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.10);
+            color: #F8FAFC;
+            border: 1px solid rgba(255, 255, 255, 0.26);
+            padding: 9px 20px;
+            border-radius: 999px;
+            font-family: inherit;
+            font-size: 13.5px;
+            font-weight: 700;
+            cursor: pointer;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            transition: all 0.18s ease;
+        }
+        .mute-btn:hover {
+            background: rgba(214, 173, 97, 0.22);
+            border-color: rgba(214, 173, 97, 0.65);
+        }
+        .mute-btn.muted {
+            background: rgba(21, 128, 61, 0.28);
+            border-color: rgba(74, 222, 128, 0.55);
+            color: #DCFCE7;
+        }
+        .center-stack {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            max-width: 760px;
+            width: 100%;
+            gap: clamp(12px, 1.8vh, 20px);
+        }
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            background: rgba(214, 173, 97, 0.14);
+            border: 1px solid rgba(214, 173, 97, 0.65);
+            color: #F3DFAC;
+            padding: 8px 24px;
+            border-radius: 999px;
+            font-size: clamp(13.5px, 1.6vh, 15.5px);
+            font-weight: 700;
+            box-shadow: 0 0 26px rgba(214, 173, 97, 0.16);
+        }
+        h1 {
+            font-size: clamp(30px, 4.2vh, 44px);
+            font-weight: 800;
+            color: #FFFFFF;
+            line-height: 1.25;
+        }
+        .sub {
+            color: #A7C4BC;
+            font-size: clamp(14px, 1.7vh, 16.5px);
+            line-height: 1.5;
+            max-width: 620px;
+        }
+        .timer-container {
+            position: relative;
+            width: clamp(172px, 22vh, 228px);
+            height: clamp(172px, 22vh, 228px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 4px 0;
+        }
+        .timer-svg {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            transform: rotate(-90deg);
+            filter: drop-shadow(0 0 16px rgba(214, 173, 97, 0.24));
+        }
+        .circle-bg { fill: rgba(4, 17, 14, 0.45); stroke: rgba(255, 255, 255, 0.09); stroke-width: 10; }
+        .circle-progress {
+            fill: none;
+            stroke: #D6AD61;
+            stroke-width: 10;
+            stroke-linecap: round;
+            stroke-dasharray: 678.58;
+            stroke-dashoffset: 0;
+            transition: stroke-dashoffset 1s linear;
+        }
+        .timer-inner { z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+        .timer-text {
+            font-size: clamp(36px, 4.6vh, 48px);
+            font-weight: 800;
+            color: #FFFFFF;
+            letter-spacing: 2px;
+            font-variant-numeric: tabular-nums;
+            direction: ltr;
+        }
+        .timer-caption { font-size: 12px; color: #D6AD61; font-weight: 700; }
+        .verse-box {
+            background: linear-gradient(180deg, rgba(6, 25, 20, 0.74) 0%, rgba(3, 14, 11, 0.84) 100%);
+            border: 1px solid rgba(214, 173, 97, 0.34);
+            border-radius: 18px;
+            padding: clamp(14px, 2vh, 20px) clamp(22px, 3.2vw, 36px);
+            width: 100%;
+            max-width: 680px;
+            text-align: center;
+            font-size: clamp(18px, 2.3vh, 23px);
+            color: #F5E6B8;
+            font-family: 'Geeza Pro', 'Baghdad', 'Damascus', serif;
+            line-height: 1.8;
+            min-height: 72px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.45s ease-in-out;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+        }
+        .exit-btn {
+            background: linear-gradient(135deg, #B91C1C 0%, #DC2626 100%);
+            color: #FFFFFF;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            padding: 11px 30px;
+            border-radius: 13px;
+            font-family: inherit;
+            font-size: 14.5px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 6px 20px rgba(185, 28, 28, 0.44);
+        }
+        .exit-btn:hover { filter: brightness(1.08); }
+        .signature { color: #84ACA0; font-size: 12.5px; font-weight: 600; }
     </style>
 </head>
 <body>
-    <div class="top-bar">
-        <button id="muteBtn" class="mute-btn" onclick="muteAthan()">🔇 كتم صوت الأذان</button>
+    <div class="topbar">
+        <div class="brand-pill">__MOSQUE_SVG__<span>تَوْبَة لنظام الماك • حارس الصلاة</span></div>
+        <button id="muteBtn" class="mute-btn" onclick="muteAthan()">__MUTE_SVG__<span id="muteLabel">كتم صوت الأذان</span></button>
     </div>
-    <div class="badge">🕌 حان الآن موعد الوقوف بين يدي الله</div>
-    <h1>حان الآن وقت {prayer_name}</h1>
-    <div class="sub">تم قفل شاشة الماك بالكامل لأداء الفريضة • لا تنسونا من صالح دعائكم ❤️</div>
-    <div class="timer-container">
-        <svg class="timer-svg" viewBox="0 0 240 240">
-            <circle class="circle-bg" cx="120" cy="120" r="110" />
-            <circle id="progressRing" class="circle-progress" cx="120" cy="120" r="110" />
-        </svg>
-        <div id="timerDisplay" class="timer-text">15:00</div>
+
+    <div class="center-stack">
+        <div class="badge">__MOSQUE_SVG__<span>__BADGE_TEXT__</span></div>
+        <h1>حان الآن وقت __PRAYER_NAME__</h1>
+        <div class="sub">__SUB_TEXT__</div>
+
+        <div class="timer-container">
+            <svg class="timer-svg" viewBox="0 0 240 240">
+                <circle class="circle-bg" cx="120" cy="120" r="108" />
+                <circle id="progressRing" class="circle-progress" cx="120" cy="120" r="108" />
+            </svg>
+            <div class="timer-inner">
+                <div id="timerDisplay" class="timer-text">15:00</div>
+                <div class="timer-caption">الوقت المتبقي</div>
+            </div>
+        </div>
+
+        <div id="verseDisplay" class="verse-box">
+            ﴿ رِجَالٌ لَّا تُلْهِيهِمْ تِجَارَةٌ وَلَا بَيْعٌ عَن ذِكْرِ اللَّهِ وَإِقَامِ الصَّلَاةِ ﴾
+        </div>
+
+        __TEST_BTN__
+        <div class="signature">نسخة نظام الماك الأصلية • تطوير: سعيد علي</div>
     </div>
-    <div id="verseDisplay" class="verse-box">
-        ﴿ رِجَالٌ لَّا تُلْهِيهِمْ تِجَارَةٌ وَلَا بَيْعٌ عَن ذِكْرِ اللَّهِ وَإِقَامِ الصَّلَاةِ ﴾
-    </div>
-    {contacts_html}
-    {'<button class="exit-btn" onclick="finishLock()">إنهاء التجربة الفورية (وضع الاختبار فقط)</button>' if is_test else ''}
-    <div class="signature">✨ مطور البرنامج: سعيد علي ✨</div>
+
     <script>
         const verses = [
             "﴿ رِجَالٌ لَّا تُلْهِيهِمْ تِجَارَةٌ وَلَا بَيْعٌ عَن ذِكْرِ اللَّهِ وَإِقَامِ الصَّلَاةِ ﴾",
@@ -1230,294 +1690,615 @@ def get_lock_screen_html(prayer_name: str, duration_seconds: int, is_test: bool,
             "﴿ وَاسْتَعِينُوا بِالصَّبْرِ وَالصَّلَاةِ وَإِنَّهَا لَكَبِيرَةٌ إِلَّا عَلَى الْخَاشِعِينَ ﴾"
         ];
         let verseIndex = 0;
-        let totalSeconds = {duration_seconds};
+        const totalSeconds = __DURATION_SEC__;
         let remainingSeconds = totalSeconds;
-        const circumference = 2 * Math.PI * 110;
+        const circumference = 2 * Math.PI * 108;
         const timerDisplay = document.getElementById('timerDisplay');
         const verseDisplay = document.getElementById('verseDisplay');
         const progressRing = document.getElementById('progressRing');
         progressRing.style.strokeDasharray = circumference;
 
-        function muteAthan() {{
-            fetch('http://127.0.0.1:{port}/api/athan', {{
-                method: 'POST',
-                headers: {{ 'Content-Type': 'application/json', 'X-Tawbah-Token': '{token}' }},
-                body: JSON.stringify({{ action: 'stop' }})
-            }}).catch(() => {{}});
-            document.getElementById('muteBtn').innerText = '🔇 تم كتم الأذان';
-        }}
+        function postNativeMessage(payload) {
+            try {
+                if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.tawbah) {
+                    window.webkit.messageHandlers.tawbah.postMessage(payload);
+                    return true;
+                }
+            } catch (e) {}
+            return false;
+        }
 
-        function updateUI() {{
+        function muteAthan() {
+            postNativeMessage({ action: 'mute' });
+            fetch('http://127.0.0.1:__PORT__/api/athan', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Tawbah-Token': '__TOKEN__' },
+                body: JSON.stringify({ action: 'stop' })
+            }).catch(() => {});
+            const btn = document.getElementById('muteBtn');
+            const lbl = document.getElementById('muteLabel');
+            if (btn) btn.classList.add('muted');
+            if (lbl) lbl.innerText = 'تم كتم صوت الأذان';
+        }
+
+        function finishLock() {
+            postNativeMessage({ action: 'finish' });
+            fetch('http://127.0.0.1:__PORT__/api/stopPrayerLock', {
+                method: 'POST',
+                headers: { 'X-Tawbah-Token': '__TOKEN__' }
+            }).finally(() => {
+                try { window.close(); } catch (e) {}
+            });
+        }
+
+        function updateUI() {
             const m = Math.floor(remainingSeconds / 60);
             const s = remainingSeconds % 60;
             timerDisplay.innerText = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
             const progress = (totalSeconds - remainingSeconds) / Math.max(1, totalSeconds);
             progressRing.style.strokeDashoffset = circumference * progress;
-            if (remainingSeconds % 45 === 0 && remainingSeconds > 0) {{
+            if (remainingSeconds % 45 === 0 && remainingSeconds > 0 && remainingSeconds < totalSeconds) {
                 verseIndex = (verseIndex + 1) % verses.length;
-                verseDisplay.innerText = verses[verseIndex];
-            }}
-        }}
+                verseDisplay.style.opacity = 0;
+                setTimeout(() => {
+                    verseDisplay.innerText = verses[verseIndex];
+                    verseDisplay.style.opacity = 1;
+                }, 400);
+            }
+        }
 
-        const timerInterval = setInterval(() => {{
+        const timerInterval = setInterval(() => {
             remainingSeconds--;
-            if (remainingSeconds <= 0) {{
+            if (remainingSeconds <= 0) {
                 clearInterval(timerInterval);
                 finishLock();
-            }} else {{
+            } else {
                 updateUI();
-            }}
-        }}, 1000);
+            }
+        }, 1000);
 
-        window.addEventListener('contextmenu', e => {{ e.preventDefault(); return false; }}, true);
-        window.addEventListener('keydown', e => {{ e.preventDefault(); e.stopPropagation(); return false; }}, true);
-
-        function finishLock() {{
-            fetch('http://127.0.0.1:{port}/api/stopPrayerLock', {{
-                method: 'POST',
-                headers: {{ 'X-Tawbah-Token': '{token}' }}
-            }}).finally(() => {{ window.close(); }});
-        }}
+        window.addEventListener('contextmenu', e => { e.preventDefault(); return false; }, true);
+        window.addEventListener('keydown', e => { e.preventDefault(); e.stopPropagation(); return false; }, true);
         updateUI();
     </script>
 </body>
 </html>"""
+    return (
+        template
+        .replace("__MOSQUE_SVG__", mosque_svg)
+        .replace("__MUTE_SVG__", mute_svg)
+        .replace("__BADGE_TEXT__", badge_text)
+        .replace("__PRAYER_NAME__", str(prayer_name))
+        .replace("__SUB_TEXT__", sub_text)
+        .replace("__TEST_BTN__", test_btn)
+        .replace("__DURATION_SEC__", str(max(1, int(duration_seconds))))
+        .replace("__PORT__", str(int(port)))
+        .replace("__TOKEN__", str(token))
+    )
 
 
 def get_work_break_html(duration_seconds: int) -> str:
     dhikr = random.choice(WORK_DHIKR_LIST)
-    return f"""<!DOCTYPE html>
+    template = """<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <title>استراحة عمل وذكر | تَوْبَة</title>
+    <title>استراحة البصر والذكر | تَوْبَة لنظام الماك</title>
     <style>
-        * {{ margin: 0; padding: 0; box-sizing: border-box; }}
-        body {{
-            background: radial-gradient(circle at center, #0E3A47 0%, #071A24 100%);
-            color: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, 'Cairo', sans-serif;
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body {
+            background: radial-gradient(circle at 50% 42%, #0E3A47 0%, #071A24 72%, #041118 100%);
+            color: #FFFFFF;
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Arabic', 'Geeza Pro', sans-serif;
             height: 100vh; width: 100vw; overflow: hidden;
             display: flex; flex-direction: column; justify-content: center; align-items: center;
+            padding: 36px; gap: 20px; text-align: center;
             user-select: none; -webkit-user-select: none;
-        }}
-        .badge {{
-            background: rgba(96, 165, 250, 0.16); border: 1px solid #60A5FA; color: #BFDBFE;
-            padding: 8px 24px; border-radius: 30px; font-size: 15px; font-weight: bold; margin-bottom: 22px;
-        }}
-        h1 {{ font-size: 34px; color: #F8FAFC; margin-bottom: 14px; font-weight: 800; text-align: center; }}
-        .dhikr {{
+        }
+        .badge {
+            background: rgba(96, 165, 250, 0.16); border: 1px solid rgba(96, 165, 250, 0.65);
+            color: #BFDBFE; padding: 8px 24px; border-radius: 999px; font-size: 15px; font-weight: 700;
+        }
+        h1 { font-size: clamp(26px, 3.6vh, 36px); color: #F8FAFC; font-weight: 800; line-height: 1.35; }
+        .dhikr {
             background: rgba(255,255,255,0.06); border: 1px solid rgba(96, 165, 250, 0.35);
-            border-radius: 20px; padding: 24px 40px; max-width: 760px;
-            font-size: 28px; font-weight: bold; color: #93C5FD; text-align: center;
-            line-height: 1.7; margin-bottom: 28px;
-        }}
-        .timer {{ font-size: 48px; font-weight: 800; color: #FFFFFF; margin-bottom: 16px; }}
-        .sub {{ font-size: 14px; color: #94A3B8; }}
+            border-radius: 20px; padding: 24px 40px; max-width: 760px; width: 100%;
+            font-size: clamp(21px, 2.8vh, 28px); font-weight: 700; color: #BAE6FD; line-height: 1.75;
+        }
+        .timer { font-size: 48px; font-weight: 800; color: #FFFFFF; font-variant-numeric: tabular-nums; direction: ltr; }
+        .sub { font-size: 14px; color: #94A3B8; }
     </style>
 </head>
 <body>
-    <div class="badge">🌿 استراحة قصيرة للعينين والقلب</div>
-    <h1>قِفْ وَامْشِ قَلِيلاً وَأَرِحْ بَصَرَكَ مَعَ ذِكْرِ اللَّهِ</h1>
-    <div class="dhikr">{dhikr}</div>
+    <div class="badge">استراحة قصيرة للعينين والقلب على الماك</div>
+    <h1>قِفْ قَلِيلاً وَأَرِحْ بَصَرَكَ عَنْ شَاشَةِ المَاكِ مَعَ ذِكْرِ اللَّهِ</h1>
+    <div class="dhikr">__DHIKR__</div>
     <div id="t" class="timer">01:00</div>
-    <div class="sub">تُفتح الشاشة تلقائياً فور انتهاء الثواني المعدودة</div>
+    <div class="sub">تُفتح جميع شاشات الماك تلقائياً فور انتهاء الثواني المعدودة</div>
     <script>
-        let rem = {duration_seconds};
+        let rem = __DURATION_SEC__;
         const el = document.getElementById('t');
-        function render() {{
+        function render() {
             const m = Math.floor(rem / 60);
             const s = rem % 60;
             el.innerText = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
-        }}
+        }
         render();
-        setInterval(() => {{
+        setInterval(() => {
             rem--;
-            if (rem <= 0) {{ window.close(); }}
-            else {{ render(); }}
-        }}, 1000);
+            if (rem <= 0) {
+                try {
+                    if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.tawbah) {
+                        window.webkit.messageHandlers.tawbah.postMessage({ action: 'finish' });
+                    }
+                } catch (e) {}
+                window.close();
+            } else {
+                render();
+            }
+        }, 1000);
     </script>
 </body>
 </html>"""
+    return template.replace("__DHIKR__", dhikr).replace("__DURATION_SEC__", str(max(1, int(duration_seconds))))
 
 
 def get_inquiry_html(prayer_name: str, port: int, token: str = "") -> str:
-    return f"""<!DOCTYPE html>
+    template = """<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
     <title>متابعة أداء الصلاة | تطبيق تَوْبَة</title>
     <style>
-        * {{ margin: 0; padding: 0; box-sizing: border-box; }}
-        body {{
-            background: linear-gradient(145deg, #061713 0%, #0F2E25 100%);
-            color: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body {
+            background: linear-gradient(155deg, #071D17 0%, #0E3127 55%, #061713 100%);
+            color: #FFFFFF;
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Arabic', 'Geeza Pro', sans-serif;
             height: 100vh; width: 100vw;
             display: flex; flex-direction: column; justify-content: space-between; align-items: center;
-            padding: 24px; user-select: none; overflow: hidden;
-            border: 2px solid rgba(214, 173, 97, 0.45); border-radius: 18px;
-        }}
-        .header {{ text-align: center; }}
-        .icon {{ font-size: 36px; margin-bottom: 6px; }}
-        h2 {{ font-size: 21px; color: #F8FAFC; font-weight: 800; margin-bottom: 6px; }}
-        .sub {{ font-size: 13px; color: #9DBBB3; line-height: 1.4; }}
-        .btn-group {{ display: flex; flex-direction: column; gap: 10px; width: 100%; }}
-        .btn {{
-            width: 100%; padding: 12px 16px; border-radius: 14px; border: none;
-            font-size: 14.5px; font-weight: bold; cursor: pointer;
-        }}
-        .btn-yes {{
-            background: linear-gradient(135deg, #0B4D41 0%, #15803D 100%);
-            color: #FFFFFF; border: 1px solid rgba(214, 173, 97, 0.45);
-        }}
-        .btn-no {{
+            padding: 22px 24px 18px; user-select: none; overflow: hidden;
+            border: 2px solid rgba(214, 173, 97, 0.55); border-radius: 16px;
+        }
+        .header { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+        .emblem {
+            width: 46px; height: 46px; border-radius: 50%;
+            background: rgba(214, 173, 97, 0.14); border: 1px solid rgba(214, 173, 97, 0.50);
+            display: flex; align-items: center; justify-content: center;
+        }
+        h2 { font-size: 20px; color: #F8FAFC; font-weight: 800; }
+        .sub { font-size: 13px; color: #A6C3BB; line-height: 1.45; }
+        .btn-group { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+        .btn {
+            width: 100%; padding: 12px 16px; border-radius: 12px; font-family: inherit;
+            font-size: 14px; font-weight: 700; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        .btn-yes {
+            background: linear-gradient(135deg, #0D5C4D 0%, #15803D 100%);
+            color: #FFFFFF; border: 1px solid rgba(214, 173, 97, 0.55);
+        }
+        .btn-no {
             background: rgba(255, 255, 255, 0.08);
-            color: #CBD5E1; border: 1px solid rgba(255, 255, 255, 0.15);
-        }}
-        .footer {{ text-align: center; font-size: 11px; color: #D6AD61; line-height: 1.5; }}
-        #feedbackMsg {{ display: none; font-size: 16px; font-weight: bold; color: #4ADE80; padding: 20px; text-align: center; }}
+            color: #CBD5E1; border: 1px solid rgba(255, 255, 255, 0.16);
+        }
+        .footer { text-align: center; font-size: 11px; color: #D6AD61; }
+        #feedbackMsg {
+            display: none; height: 100%; width: 100%;
+            align-items: center; justify-content: center;
+            font-size: 17px; font-weight: 800; color: #4ADE80; text-align: center;
+        }
     </style>
 </head>
 <body>
     <div id="mainContent" style="width:100%;display:flex;flex-direction:column;align-items:center;height:100%;justify-content:space-between;">
         <div class="header">
-            <div class="icon">🤲</div>
-            <h2>هل أدّيت {prayer_name}؟</h2>
-            <div class="sub">سجّل طاعتك لتحديث جدول صلواتك وقضائك اليومي</div>
+            <div class="emblem">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#EED7A1" stroke-width="2"><path d="M12 3c-2.5 2.4-4 4.7-4 7h8c0-2.3-1.5-4.6-4-7z"/><path d="M5 10h14v10H5z"/></svg>
+            </div>
+            <h2>هل أدّيت __PRAYER_NAME__؟</h2>
+            <div class="sub">سجّل طاعتك الآن لتحديث سجل صلواتك على الماك</div>
         </div>
         <div class="btn-group">
-            <button class="btn btn-yes" onclick="submitAnswer('prayedOnTime')">✨ نعم، أدّيت الصلاة بحمد الله</button>
-            <button class="btn btn-no" onclick="submitAnswer('missed')">❌ لم أتمكن بعد (تسجيل كفائتة للقضاء)</button>
+            <button class="btn btn-yes" onclick="submitAnswer('prayedOnTime')">نعم، أدّيت الصلاة بحمد الله</button>
+            <button class="btn btn-no" onclick="submitAnswer('missed')">لم أتمكن بعد — تسجيل كفائتة للقضاء</button>
         </div>
-        <div class="footer">
-            <div>⏳ تُغلق النافذة تلقائياً بعد 30 دقيقة في حال عدم التواجد أمام الجهاز</div>
-        </div>
+        <div class="footer">تُغلق النافذة تلقائياً بعد 30 دقيقة عند عدم التواجد</div>
     </div>
-    <div id="feedbackMsg">تقبل الله منا ومنكم صالح الأعمال 🤲</div>
+    <div id="feedbackMsg">تقبّل الله منا ومنكم صالح الأعمال</div>
     <script>
-        const port = {port};
-        const prayerName = "{prayer_name}";
-        window.addEventListener('contextmenu', e => {{ e.preventDefault(); return false; }}, true);
-        function submitAnswer(ans) {{
+        function submitAnswer(ans) {
             document.getElementById('mainContent').style.display = 'none';
-            document.getElementById('feedbackMsg').style.display = 'block';
-            fetch(`http://127.0.0.1:${{port}}/api/submitPrayerAnswer`, {{
+            document.getElementById('feedbackMsg').style.display = 'flex';
+            try {
+                if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.tawbah) {
+                    window.webkit.messageHandlers.tawbah.postMessage({ action: 'answer', answer: ans, prayerName: '__PRAYER_NAME__' });
+                }
+            } catch (e) {}
+            fetch('http://127.0.0.1:__PORT__/api/submitPrayerAnswer', {
                 method: 'POST',
-                headers: {{ 'Content-Type': 'application/json', 'X-Tawbah-Token': '{token}' }},
-                body: JSON.stringify({{ answer: ans, prayerName: prayerName }})
-            }}).finally(() => {{ setTimeout(() => {{ window.close(); }}, 1000); }});
-        }}
-        setTimeout(() => {{ submitAnswer('unanswered'); }}, 30 * 60 * 1000);
+                headers: { 'Content-Type': 'application/json', 'X-Tawbah-Token': '__TOKEN__' },
+                body: JSON.stringify({ answer: ans, prayerName: '__PRAYER_NAME__' })
+            }).finally(() => { setTimeout(() => { window.close(); }, 800); });
+        }
+        setTimeout(() => { submitAnswer('unanswered'); }, 30 * 60 * 1000);
     </script>
 </body>
 </html>"""
+    return (
+        template
+        .replace("__PRAYER_NAME__", str(prayer_name))
+        .replace("__PORT__", str(int(port)))
+        .replace("__TOKEN__", str(token))
+    )
 
 
 # =========================================================================
-# Subprocess Window Runners (Cocoa Kiosk Lock, WorkBreak, Inquiry, Pickers)
+# Native AppKit + WKWebView Kiosk Shield & Floating Inquiry Runners
 # =========================================================================
 
-def _enable_macos_kiosk_presentation(enable: bool):
-    """Applies macOS NSApplicationPresentationOptions to lock Cmd+Tab, Cmd+Opt+Esc, Dock & Menu Bar."""
-    if not HAS_APPKIT:
-        return
+if HAS_APPKIT:
     try:
-        app = AppKit.NSApplication.sharedApplication()
-        if enable:
-            opts = (
-                AppKit.NSApplicationPresentationHideDock
-                | AppKit.NSApplicationPresentationHideMenuBar
-                | AppKit.NSApplicationPresentationDisableProcessSwitching
-                | AppKit.NSApplicationPresentationDisableForceQuit
-                | AppKit.NSApplicationPresentationDisableSessionTermination
-            )
-            app.setPresentationOptions_(opts)
-        else:
-            app.setPresentationOptions_(AppKit.NSApplicationPresentationDefault)
+        _WK_MSG_PROTOCOLS = [objc.protocolNamed("WKScriptMessageHandler")]
     except Exception:
-        pass
+        _WK_MSG_PROTOCOLS = []
+
+    class _TawbahKioskWindow(AppKit.NSWindow):
+        def canBecomeKeyWindow(self):
+            return True
+
+        def canBecomeMainWindow(self):
+            return True
+
+        def performKeyEquivalent_(self, event):
+            # Block Cmd+Q, Cmd+W, Cmd+H, Cmd+M, Cmd+R inside Kiosk Shield
+            return True
+
+    class _TawbahWKBridge(Foundation.NSObject, protocols=_WK_MSG_PROTOCOLS):
+        @objc.python_method
+        def configure(self, port, token, on_finish):
+            self._port = port
+            self._token = token
+            self._on_finish = on_finish
+            return self
+
+        def userContentController_didReceiveScriptMessage_(self, controller, message):
+            try:
+                body = message.body()
+                act = str(body.get("action", "")) if hasattr(body, "get") else ""
+                if act == "mute":
+                    def _mute_bg():
+                        try:
+                            subprocess.run(["pkill", "-9", "-f", "afplay.*adhan"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                            req = urllib.request.Request(
+                                f"http://127.0.0.1:{self._port}/api/athan",
+                                data=b'{"action":"stop"}',
+                                headers={"Content-Type": "application/json", "X-Tawbah-Token": self._token},
+                                method="POST",
+                            )
+                            urllib.request.urlopen(req, timeout=2.0)
+                        except Exception:
+                            pass
+                    threading.Thread(target=_mute_bg, daemon=True).start()
+                elif act == "finish":
+                    if self._on_finish:
+                        self._on_finish()
+                elif act == "answer":
+                    ans = str(body.get("answer", "prayedOnTime"))
+                    pname = str(body.get("prayerName", "صلاة الظهر"))
+                    def _ans_bg():
+                        try:
+                            req = urllib.request.Request(
+                                f"http://127.0.0.1:{self._port}/api/submitPrayerAnswer",
+                                data=json.dumps({"answer": ans, "prayerName": pname}).encode("utf-8"),
+                                headers={"Content-Type": "application/json", "X-Tawbah-Token": self._token},
+                                method="POST",
+                            )
+                            urllib.request.urlopen(req, timeout=2.0)
+                        except Exception:
+                            pass
+                        time.sleep(0.75)
+                        if self._on_finish:
+                            AppHelper.callAfter(self._on_finish)
+                    threading.Thread(target=_ans_bg, daemon=True).start()
+            except Exception as e:
+                log_engine_event(f"WKBridge message error: {e}")
+
+    class _TawbahKioskDelegate(Foundation.NSObject):
+        @objc.python_method
+        def configure(self, builder_fn, can_close_ref, strict_kiosk):
+            self._builder_fn = builder_fn
+            self._can_close = can_close_ref
+            self._strict_kiosk = strict_kiosk
+            self.windows = []
+            return self
+
+        @objc.python_method
+        def apply_presentation_on_main_thread(self):
+            app = AppKit.NSApplication.sharedApplication()
+            app.activateIgnoringOtherApps_(True)
+            try:
+                if self._strict_kiosk:
+                    opts = (
+                        AppKit.NSApplicationPresentationHideDock
+                        | AppKit.NSApplicationPresentationHideMenuBar
+                        | AppKit.NSApplicationPresentationDisableProcessSwitching
+                        | AppKit.NSApplicationPresentationDisableForceQuit
+                        | AppKit.NSApplicationPresentationDisableSessionTermination
+                        | AppKit.NSApplicationPresentationDisableHideApplication
+                    )
+                else:
+                    opts = (
+                        AppKit.NSApplicationPresentationHideDock
+                        | AppKit.NSApplicationPresentationHideMenuBar
+                    )
+                app.setPresentationOptions_(opts)
+            except Exception as e:
+                log_engine_event(f"Strict presentation fallback: {e}")
+                try:
+                    app.setPresentationOptions_(
+                        AppKit.NSApplicationPresentationHideDock | AppKit.NSApplicationPresentationHideMenuBar
+                    )
+                except Exception:
+                    pass
+
+        def applicationDidFinishLaunching_(self, notification):
+            self._builder_fn(self)
+            self.apply_presentation_on_main_thread()
+
+        def applicationDidResignActive_(self, notification):
+            if not self._can_close[0]:
+                app = AppKit.NSApplication.sharedApplication()
+                app.activateIgnoringOtherApps_(True)
+                for w in self.windows:
+                    try:
+                        w.orderFrontRegardless()
+                    except Exception:
+                        pass
+
+        def applicationDidChangeScreenParameters_(self, notification):
+            if not self._can_close[0]:
+                self._builder_fn(self)
+                self.apply_presentation_on_main_thread()
+
+        def applicationShouldTerminate_(self, sender):
+            if self._can_close[0]:
+                try:
+                    AppKit.NSApplication.sharedApplication().setPresentationOptions_(
+                        AppKit.NSApplicationPresentationDefault
+                    )
+                except Exception:
+                    pass
+                return AppKit.NSTerminateNow
+            return AppKit.NSTerminateCancel
+
+
+def _run_native_appkit_kiosk_screens(html_for_screen_fn, duration_seconds: int, strict_kiosk: bool, port: int, token: str, notify_stop_lock: bool):
+    """Creates full-screen borderless NSScreenSaverWindowLevel WKWebView shields across ALL connected Mac displays."""
+    can_close = [False]
+    retained_refs = []
+
+    def graceful_finish():
+        if can_close[0]:
+            return
+        can_close[0] = True
+
+        def _stop_remote():
+            if notify_stop_lock and port:
+                try:
+                    subprocess.run(["pkill", "-9", "-f", "afplay.*adhan"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    req = urllib.request.Request(
+                        f"http://127.0.0.1:{port}/api/stopPrayerLock",
+                        data=b"{}",
+                        headers={"X-Tawbah-Token": token},
+                        method="POST",
+                    )
+                    urllib.request.urlopen(req, timeout=2.0)
+                except Exception:
+                    pass
+
+        threading.Thread(target=_stop_remote, daemon=True).start()
+
+        def _quit_cocoa():
+            try:
+                app = AppKit.NSApplication.sharedApplication()
+                app.setPresentationOptions_(AppKit.NSApplicationPresentationDefault)
+                app.terminate_(None)
+            except Exception:
+                os._exit(0)
+
+        AppHelper.callAfter(_quit_cocoa)
+
+    def timer_unlock_worker():
+        time.sleep(max(1, int(duration_seconds)))
+        graceful_finish()
+
+    threading.Thread(target=timer_unlock_worker, daemon=True).start()
+
+    app = AppKit.NSApplication.sharedApplication()
+    app.setActivationPolicy_(AppKit.NSApplicationActivationPolicyRegular)
+    # Strip default Menu Bar shortcuts (Cmd+Q / Cmd+W / Cmd+H) completely
+    app.setMainMenu_(AppKit.NSMenu.alloc().init())
+
+    bg_color = AppKit.NSColor.colorWithCalibratedRed_green_blue_alpha_(0.016, 0.067, 0.055, 1.0)
+    behavior = (
+        AppKit.NSWindowCollectionBehaviorCanJoinAllSpaces
+        | AppKit.NSWindowCollectionBehaviorStationary
+        | AppKit.NSWindowCollectionBehaviorFullScreenAuxiliary
+        | AppKit.NSWindowCollectionBehaviorIgnoresCycle
+    )
+
+    def build_windows_for_all_screens(delegate_obj):
+        for old_w in delegate_obj.windows:
+            try:
+                old_w.orderOut_(None)
+            except Exception:
+                pass
+        delegate_obj.windows = []
+
+        screens = list(AppKit.NSScreen.screens())
+        main_scr = AppKit.NSScreen.mainScreen()
+        for idx, scr in enumerate(screens):
+            is_sec = (main_scr is not None and scr != main_scr) if len(screens) > 1 else (idx > 0)
+            frame = scr.frame()
+            win = _TawbahKioskWindow.alloc().initWithContentRect_styleMask_backing_defer_(
+                frame,
+                AppKit.NSWindowStyleMaskBorderless,
+                AppKit.NSBackingStoreBuffered,
+                False,
+            )
+            win.setTitle_("شاشة حظر الصلاة | تَوْبَة")
+            win.setFrame_display_(frame, True)
+            win.setLevel_(AppKit.NSScreenSaverWindowLevel)
+            win.setCollectionBehavior_(behavior)
+            win.setOpaque_(True)
+            win.setHasShadow_(False)
+            win.setMovable_(False)
+            win.setBackgroundColor_(bg_color)
+            win.setReleasedWhenClosed_(False)
+
+            cfg = WebKit.WKWebViewConfiguration.alloc().init()
+            ucc = WebKit.WKUserContentController.alloc().init()
+            bridge = _TawbahWKBridge.alloc().init().configure(port, token, graceful_finish)
+            ucc.addScriptMessageHandler_name_(bridge, "tawbah")
+            cfg.setUserContentController_(ucc)
+
+            local_bounds = Foundation.NSMakeRect(0, 0, frame.size.width, frame.size.height)
+            wv = WebKit.WKWebView.alloc().initWithFrame_configuration_(local_bounds, cfg)
+            wv.setAutoresizingMask_(AppKit.NSViewWidthSizable | AppKit.NSViewHeightSizable)
+            try:
+                wv.setValue_forKey_(False, "drawsBackground")
+            except Exception:
+                pass
+
+            html_str = html_for_screen_fn(is_sec)
+            base_url = Foundation.NSURL.URLWithString_(f"http://127.0.0.1:{port}/")
+            wv.loadHTMLString_baseURL_(html_str, base_url)
+
+            win.setContentView_(wv)
+            if not is_sec:
+                win.makeKeyAndOrderFront_(None)
+            else:
+                win.orderFrontRegardless()
+
+            delegate_obj.windows.append(win)
+            retained_refs.extend([win, wv, cfg, ucc, bridge])
+
+    delegate = _TawbahKioskDelegate.alloc().init().configure(
+        build_windows_for_all_screens, can_close, strict_kiosk
+    )
+    retained_refs.append(delegate)
+    app.setDelegate_(delegate)
+    app.run()
 
 
 def run_lock_screen(prayer_name: str, duration_seconds: int, is_test: bool, port: int, token: str = ""):
     load_state()
-    pinned = STATE.get("pinned_contacts", [])
-    win_title = f"شاشة حظر الصلاة | {prayer_name}"
-    html = get_lock_screen_html(prayer_name, duration_seconds, is_test, port, pinned, token)
-    can_close = [bool(is_test)]
-
-    def allow_close_after_timer():
-        if not is_test:
-            time.sleep(0.6)
-            _enable_macos_kiosk_presentation(True)
-        time.sleep(max(1, duration_seconds - 1))
-        can_close[0] = True
-        _enable_macos_kiosk_presentation(False)
-
-    threading.Thread(target=allow_close_after_timer, daemon=True).start()
-
-    if not HAS_WEBVIEW:
-        time.sleep(duration_seconds)
-        ATHAN_ENGINE.stop()
+    if HAS_APPKIT:
+        _run_native_appkit_kiosk_screens(
+            html_for_screen_fn=lambda is_sec: get_lock_screen_html(
+                prayer_name, duration_seconds, is_test, port, token, is_secondary_screen=is_sec
+            ),
+            duration_seconds=duration_seconds,
+            strict_kiosk=(not is_test),
+            port=port,
+            token=token,
+            notify_stop_lock=True,
+        )
         return
 
-    window = webview.create_window(
-        title=win_title,
-        html=html,
-        fullscreen=True,
-        on_top=True,
-        frameless=True,
-        confirm_close=False,
-    )
-    window.events.closing += (lambda: can_close[0])
-    try:
-        webview.start(private_mode=False, debug=False)
-    finally:
-        _enable_macos_kiosk_presentation(False)
-        ATHAN_ENGINE.stop()
+    time.sleep(duration_seconds)
+    ATHAN_ENGINE.stop()
 
 
-def run_work_break_screen(duration_seconds: int):
-    html = get_work_break_html(duration_seconds)
-    can_close = [False]
-
-    def allow_close_after():
-        time.sleep(max(1, duration_seconds - 1))
-        can_close[0] = True
-
-    threading.Thread(target=allow_close_after, daemon=True).start()
-    window = webview.create_window(
-        title="استراحة عمل وذكر | تَوْبَة",
-        html=html,
-        fullscreen=True,
-        on_top=True,
-        frameless=True,
-        confirm_close=False,
-    )
-    window.events.closing += (lambda: can_close[0])
-    webview.start(private_mode=False, debug=False)
+def run_work_break_screen(duration_seconds: int, port: int = PREFERRED_PORTS[0], token: str = ""):
+    if HAS_APPKIT:
+        _run_native_appkit_kiosk_screens(
+            html_for_screen_fn=lambda _is_sec: get_work_break_html(duration_seconds),
+            duration_seconds=duration_seconds,
+            strict_kiosk=False,
+            port=port,
+            token=token,
+            notify_stop_lock=False,
+        )
+        return
+    time.sleep(duration_seconds)
 
 
 def run_inquiry_window(prayer_name: str, port: int, token: str = ""):
-    html = get_inquiry_html(prayer_name, port, token)
-    webview.create_window(
-        title="متابعة أداء الصلاة | تطبيق تَوْبَة",
-        html=html,
-        width=450,
-        height=320,
-        resizable=False,
-        on_top=True,
-        frameless=True,
-        confirm_close=False,
-    )
-    webview.start(private_mode=False, debug=False)
+    if not HAS_APPKIT:
+        return
+    can_close = [True]
+    retained = []
+
+    app = AppKit.NSApplication.sharedApplication()
+    app.setActivationPolicy_(AppKit.NSApplicationActivationPolicyAccessory)
+
+    def close_now():
+        try:
+            app.terminate_(None)
+        except Exception:
+            os._exit(0)
+
+    def build_inquiry(_del):
+        scr = AppKit.NSScreen.mainScreen()
+        vf = scr.visibleFrame() if scr else Foundation.NSMakeRect(0, 0, 1440, 900)
+        w, h = 440.0, 316.0
+        # Native macOS top-right popover placement just below the macOS Menu Bar
+        x = vf.origin.x + vf.size.width - w - 20.0
+        y = vf.origin.y + vf.size.height - h - 16.0
+        rect = Foundation.NSMakeRect(x, y, w, h)
+
+        win = _TawbahKioskWindow.alloc().initWithContentRect_styleMask_backing_defer_(
+            rect, AppKit.NSWindowStyleMaskBorderless, AppKit.NSBackingStoreBuffered, False
+        )
+        win.setTitle_("متابعة أداء الصلاة | تطبيق تَوْبَة")
+        win.setLevel_(AppKit.NSFloatingWindowLevel)
+        win.setOpaque_(False)
+        win.setBackgroundColor_(AppKit.NSColor.clearColor())
+        win.setHasShadow_(True)
+        win.setCollectionBehavior_(AppKit.NSWindowCollectionBehaviorCanJoinAllSpaces)
+
+        cfg = WebKit.WKWebViewConfiguration.alloc().init()
+        ucc = WebKit.WKUserContentController.alloc().init()
+        bridge = _TawbahWKBridge.alloc().init().configure(port, token, close_now)
+        ucc.addScriptMessageHandler_name_(bridge, "tawbah")
+        cfg.setUserContentController_(ucc)
+
+        wv = WebKit.WKWebView.alloc().initWithFrame_configuration_(Foundation.NSMakeRect(0, 0, w, h), cfg)
+        wv.setWantsLayer_(True)
+        if wv.layer():
+            wv.layer().setCornerRadius_(16.0)
+            wv.layer().setMasksToBounds_(True)
+        try:
+            wv.setValue_forKey_(False, "drawsBackground")
+        except Exception:
+            pass
+
+        html = get_inquiry_html(prayer_name, port, token)
+        wv.loadHTMLString_baseURL_(html, Foundation.NSURL.URLWithString_(f"http://127.0.0.1:{port}/"))
+        win.setContentView_(wv)
+        win.makeKeyAndOrderFront_(None)
+        app.activateIgnoringOtherApps_(True)
+        retained.extend([win, wv, cfg, ucc, bridge])
+
+    class _InqDelegate(Foundation.NSObject):
+        def applicationDidFinishLaunching_(self, notification):
+            build_inquiry(self)
+
+    del_obj = _InqDelegate.alloc().init()
+    retained.append(del_obj)
+    app.setDelegate_(del_obj)
+    app.run()
 
 
 def run_picker_subprocess(mode: str):
-    """Uses native macOS osascript Finder dialogs (zero Tcl/Tk dependency)."""
+    """Uses native macOS osascript Finder dialogs tailored for .app bundles & JSON backups."""
     result = {}
     try:
         if mode == "--pick-exe":
             chosen = run_osascript(
-                'POSIX path of (choose file with prompt "اختر التطبيق المراد حجبه" default location "/Applications")',
+                'POSIX path of (choose file of type {"com.apple.application-bundle"} with prompt "اختر تطبيق الماك المراد حجبه" default location "/Applications")',
                 60.0,
             )
             if chosen:
@@ -1525,7 +2306,7 @@ def run_picker_subprocess(mode: str):
                 if base and base.lower() not in SAFE_MACOS_APPS:
                     result["executables"] = [base]
         elif mode == "--pick-folder":
-            folder = run_osascript('POSIX path of (choose folder with prompt "اختر مجلد البرامج أو الألعاب لفحصه")', 60.0)
+            folder = run_osascript('POSIX path of (choose folder with prompt "اختر مجلد تطبيقات الماك لفحصه" default location "/Applications")', 60.0)
             apps = []
             if folder and os.path.isdir(folder):
                 for entry in os.listdir(folder):
@@ -1535,10 +2316,10 @@ def run_picker_subprocess(mode: str):
                             apps.append(name)
             result["executables"] = apps[:30]
         elif mode == "--save-backup":
-            default_name = sys.argv[2] if len(sys.argv) > 2 else "tawbah_backup.json"
+            default_name = sys.argv[2] if len(sys.argv) > 2 else "tawbah_macos_backup.json"
             src_tmp = sys.argv[3] if len(sys.argv) > 3 else ""
             dest = run_osascript(
-                f'POSIX path of (choose file name with prompt "حفظ النسخة الاحتياطية لتطبيق تَوْبَة" default name "{default_name}")',
+                f'POSIX path of (choose file name with prompt "حفظ النسخة الاحتياطية على الماك" default name "{default_name}")',
                 60.0,
             )
             if dest and src_tmp and os.path.exists(src_tmp):
@@ -1546,7 +2327,7 @@ def run_picker_subprocess(mode: str):
                 result["saved"] = True
         elif mode == "--open-backup":
             src = run_osascript(
-                'POSIX path of (choose file with prompt "استعادة نسخة احتياطية لتطبيق تَوْبَة")',
+                'POSIX path of (choose file with prompt "استعادة نسخة احتياطية لتطبيق تَوْبَة على الماك")',
                 60.0,
             )
             if src and os.path.exists(src):
@@ -1662,7 +2443,9 @@ class ThreadedTCPServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
 
 class TawbahMacServerHandler(http.server.SimpleHTTPRequestHandler):
     def end_cors_headers(self):
-        self.send_header("Access-Control-Allow-Origin", f"http://127.0.0.1:{SERVER_PORT}")
+        origin = self.headers.get("Origin", "")
+        allowed = origin if origin in (f"http://127.0.0.1:{SERVER_PORT}", "null") else f"http://127.0.0.1:{SERVER_PORT}"
+        self.send_header("Access-Control-Allow-Origin", allowed)
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Tawbah-Token")
         self.send_header("Cache-Control", "no-cache")
@@ -1686,8 +2469,7 @@ class TawbahMacServerHandler(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
-        global CURRENT_LOCK_PROCESS, CURRENT_INQUIRY_PROCESS, CURRENT_WORKBREAK_PROCESS
-        global NEXT_WORK_BREAK_TS, SCANNED_APPS_CACHE, ACTIVE_LOCK_END_MONOTONIC, ACTIVE_LOCK_IS_TEST
+        global CURRENT_INQUIRY_PROCESS, CURRENT_WORKBREAK_PROCESS, NEXT_WORK_BREAK_TS, SCANNED_APPS_CACHE
 
         parsed = urllib.parse.urlparse(self.path)
         if not parsed.path.startswith("/api/"):
@@ -1723,18 +2505,11 @@ class TawbahMacServerHandler(http.server.SimpleHTTPRequestHandler):
             if is_prayer_lock_running() and not ACTIVE_LOCK_IS_TEST and time.monotonic() < ACTIVE_LOCK_END_MONOTONIC:
                 self._send_json({"success": False, "error": "real_lock_active"}, status=403)
                 return
-            if CURRENT_LOCK_PROCESS and CURRENT_LOCK_PROCESS.poll() is None:
-                try:
-                    CURRENT_LOCK_PROCESS.terminate()
-                except Exception:
-                    pass
-            ACTIVE_LOCK_IS_TEST = is_test
-            ACTIVE_LOCK_END_MONOTONIC = time.monotonic() + duration_seconds
             stop_system_media_playback()
             ATHAN_ENGINE.play(STATE.get("selected_athan", "adhan_makkah"), gentle_fade=False)
-            cmd = get_launcher_cmd() + ["--lock", prayer_name, str(duration_seconds), str(int(is_test)), str(SERVER_PORT), API_SECRET_TOKEN]
-            CURRENT_LOCK_PROCESS = subprocess.Popen(cmd)
+            spawn_lock_subprocess_with_athan_watcher(prayer_name, duration_seconds, is_test=is_test)
             sync_hosts_rules(force=True, interactive_prompt=False)
+            schedule_menubar_title_refresh()
 
         elif p == "/api/stopPrayerLock":
             if not ACTIVE_LOCK_IS_TEST and time.monotonic() < (ACTIVE_LOCK_END_MONOTONIC - 1.5):
@@ -1746,8 +2521,8 @@ class TawbahMacServerHandler(http.server.SimpleHTTPRequestHandler):
                     CURRENT_LOCK_PROCESS.terminate()
                 except Exception:
                     pass
-            CURRENT_LOCK_PROCESS = None
             sync_hosts_rules(force=True, interactive_prompt=False)
+            schedule_menubar_title_refresh()
 
         elif p == "/api/showPrayerInquiry":
             prayer_name = data.get("prayerName", "صلاة الظهر")
@@ -1793,6 +2568,7 @@ class TawbahMacServerHandler(http.server.SimpleHTTPRequestHandler):
                 ensure_save_guard_running()
                 ensure_autostart_scheduled()
             sync_hosts_rules(force=True, interactive_prompt=(new_mode == 2))
+            schedule_menubar_title_refresh()
             resp["mode"] = new_mode
             resp["protectionActive"] = is_clean_dns_active()
 
@@ -1820,6 +2596,7 @@ class TawbahMacServerHandler(http.server.SimpleHTTPRequestHandler):
                 if "lockDurationMinutes" in data:
                     STATE["lock_duration_minutes"] = int(data["lockDurationMinutes"])
                 save_state()
+            schedule_menubar_title_refresh()
             resp["synced"] = True
 
         elif p == "/api/setAppLanguage":
@@ -1843,6 +2620,7 @@ class TawbahMacServerHandler(http.server.SimpleHTTPRequestHandler):
                 ATHAN_ENGINE.play(key, gentle_fade=False)
             elif action == "stop":
                 ATHAN_ENGINE.stop()
+            schedule_menubar_title_refresh()
             resp["selectedAthan"] = STATE.get("selected_athan", "adhan_makkah")
             resp["isPlaying"] = ATHAN_ENGINE.is_playing
 
@@ -1917,12 +2695,7 @@ class TawbahMacServerHandler(http.server.SimpleHTTPRequestHandler):
             resp.update(build_blocker_config_payload())
 
         elif p == "/api/pinnedContacts":
-            contacts = data.get("contacts", [])
-            if isinstance(contacts, list):
-                with STATE_LOCK:
-                    STATE["pinned_contacts"] = contacts[:3]
-                    save_state()
-            resp["contacts"] = STATE.get("pinned_contacts", [])
+            resp["contacts"] = []
 
         elif p == "/api/recoveryStats":
             reset = bool(data.get("reset", False))
@@ -1954,6 +2727,7 @@ class TawbahMacServerHandler(http.server.SimpleHTTPRequestHandler):
                     except Exception:
                         pass
                 save_state()
+            schedule_menubar_title_refresh()
 
         elif p == "/api/guardsConfig":
             with STATE_LOCK:
@@ -1982,9 +2756,9 @@ class TawbahMacServerHandler(http.server.SimpleHTTPRequestHandler):
                     was_perm = bool(STATE.get("shorts_block_permanent", False))
                     for k in (
                         "blocked_packages", "blocked_domains", "blocked_keywords", "custom_permanent",
-                        "pinned_contacts", "night_guard_enabled", "night_guard_start_min",
-                        "night_guard_end_min", "night_guard_until_fajr", "shorts_block_enabled",
-                        "shorts_block_permanent", "work_break_enabled", "work_minutes", "break_minutes",
+                        "night_guard_enabled", "night_guard_start_min", "night_guard_end_min",
+                        "night_guard_until_fajr", "shorts_block_enabled", "shorts_block_permanent",
+                        "work_break_enabled", "work_minutes", "break_minutes", "hide_dock_when_closed",
                     ):
                         if k in incoming:
                             STATE[k] = incoming[k]
@@ -1994,9 +2768,24 @@ class TawbahMacServerHandler(http.server.SimpleHTTPRequestHandler):
                     save_state()
                 sync_hosts_rules(force=True, interactive_prompt=False)
 
+        elif p == "/api/saveToICloudDrive":
+            content = str(data.get("content", "{}"))
+            fname = os.path.basename(str(data.get("fileName", "tawbah_macos_backup.json")))
+            target_root = os.path.join(ICLOUD_DRIVE_ROOT, "Tawbah") if os.path.isdir(ICLOUD_DRIVE_ROOT) else os.path.join(HOME_DIR, "Documents", "Tawbah")
+            try:
+                os.makedirs(target_root, exist_ok=True)
+                full_path = os.path.join(target_root, fname)
+                with open(full_path, "w", encoding="utf-8") as bf:
+                    bf.write(content)
+                resp["success"] = True
+                resp["path"] = "iCloud Drive/Tawbah" if os.path.isdir(ICLOUD_DRIVE_ROOT) else "Documents/Tawbah"
+            except Exception as e:
+                resp["success"] = False
+                resp["error"] = str(e)
+
         elif p == "/api/exportBackupFile":
             content = str(data.get("content", "{}"))
-            fname = str(data.get("fileName", "tawbah_backup.json"))
+            fname = str(data.get("fileName", "tawbah_macos_backup.json"))
             tmp_src = os.path.join(DATA_DIR, "_export_tmp.json")
             try:
                 with open(tmp_src, "w", encoding="utf-8") as tf:
@@ -2029,7 +2818,7 @@ class TawbahMacServerHandler(http.server.SimpleHTTPRequestHandler):
         elif p == "/api/workBreak":
             if data.get("action") == "test":
                 if CURRENT_WORKBREAK_PROCESS is None or CURRENT_WORKBREAK_PROCESS.poll() is not None:
-                    cmd = get_launcher_cmd() + ["--workbreak", "15"]
+                    cmd = get_launcher_cmd() + ["--workbreak", "15", str(SERVER_PORT), API_SECRET_TOKEN]
                     CURRENT_WORKBREAK_PROCESS = subprocess.Popen(cmd)
             else:
                 with STATE_LOCK:
@@ -2045,6 +2834,32 @@ class TawbahMacServerHandler(http.server.SimpleHTTPRequestHandler):
             resp["workMinutes"] = int(STATE.get("work_minutes", 45))
             resp["breakMinutes"] = int(STATE.get("break_minutes", 1))
 
+        elif p == "/api/macosConfig":
+            with STATE_LOCK:
+                if "hideDockWhenClosed" in data:
+                    STATE["hide_dock_when_closed"] = bool(data["hideDockWhenClosed"])
+                if "menuBarCountdownEnabled" in data:
+                    STATE["menu_bar_countdown_enabled"] = bool(data["menuBarCountdownEnabled"])
+                save_state()
+            schedule_menubar_title_refresh()
+            resp["hideDockWhenClosed"] = bool(STATE.get("hide_dock_when_closed", False))
+
+        elif p == "/api/macosAutomation":
+            granted = check_macos_automation_permission(interactive=True)
+            resp["granted"] = granted
+
+        elif p == "/api/macosUpdate":
+            act = str(data.get("action", "check"))
+            if act == "install":
+                threading.Thread(
+                    target=run_macos_self_update_worker,
+                    args=(data.get("dmgUrl"),),
+                    daemon=True,
+                ).start()
+                resp.update(MAC_UPDATE_STATE)
+            else:
+                resp.update(check_macos_remote_update(notify_user=False))
+
         self._send_json(resp)
 
     def do_GET(self):
@@ -2057,7 +2872,7 @@ class TawbahMacServerHandler(http.server.SimpleHTTPRequestHandler):
                     html_raw = f.read()
                 injected = html_raw.replace(
                     "/*__TAWBAH_SESSION_TOKEN_INJECT__*/",
-                    f'window.__TAWBAH_TOKEN__ = "{API_SECRET_TOKEN}";',
+                    f'window.__TAWBAH_TOKEN__ = "{API_SECRET_TOKEN}"; window.__TAWBAH_PLATFORM__ = "macos";',
                 )
                 raw_bytes = injected.encode("utf-8")
                 self.send_response(200)
@@ -2081,6 +2896,8 @@ class TawbahMacServerHandler(http.server.SimpleHTTPRequestHandler):
 
         if p == "/api/localStorage":
             resp = load_local_storage_mirror()
+        elif p == "/api/detectLocation":
+            resp = detect_macos_location()
         elif p == "/api/isProtectionActive":
             resp["active"] = is_clean_dns_active() or bool(STATE.get("adult_shield_manual"))
         elif p == "/api/getPendingPrayerAnswer":
@@ -2113,19 +2930,32 @@ class TawbahMacServerHandler(http.server.SimpleHTTPRequestHandler):
         elif p == "/api/customBlockConfig":
             resp = build_blocker_config_payload()
         elif p == "/api/pinnedContacts":
-            resp = {"contacts": STATE.get("pinned_contacts", [])}
+            resp = {"contacts": []}
         elif p == "/api/recoveryStats":
             resp = build_recovery_payload()
         elif p == "/api/guardsConfig":
             resp = build_guards_payload()
+        elif p == "/api/saveToICloudDrive":
+            candidates = [
+                os.path.join(ICLOUD_DRIVE_ROOT, "Tawbah", "tawbah_macos_backup.json"),
+                os.path.join(HOME_DIR, "Documents", "Tawbah", "tawbah_macos_backup.json"),
+            ]
+            found_file = next((c for c in candidates if os.path.exists(c)), None)
+            if found_file:
+                with open(found_file, "r", encoding="utf-8") as bf:
+                    resp = {"success": True, "content": bf.read()}
+            else:
+                resp = {"success": False}
+        elif p == "/api/macosUpdate":
+            resp = dict(MAC_UPDATE_STATE)
         elif p == "/api/nativeBackup":
             resp = {
                 k: STATE.get(k)
                 for k in (
                     "blocked_packages", "blocked_domains", "blocked_keywords", "custom_permanent",
-                    "pinned_contacts", "night_guard_enabled", "night_guard_start_min",
-                    "night_guard_end_min", "night_guard_until_fajr", "shorts_block_enabled",
-                    "shorts_block_permanent", "work_break_enabled", "work_minutes", "break_minutes",
+                    "night_guard_enabled", "night_guard_start_min", "night_guard_end_min",
+                    "night_guard_until_fajr", "shorts_block_enabled", "shorts_block_permanent",
+                    "work_break_enabled", "work_minutes", "break_minutes", "hide_dock_when_closed",
                 )
             }
         elif p == "/api/consumeLaunchAction":
@@ -2136,6 +2966,7 @@ class TawbahMacServerHandler(http.server.SimpleHTTPRequestHandler):
             resp = {
                 "platform": "macos",
                 "version": APP_VERSION,
+                "macBuildNumber": MACOS_BUILD_NUMBER,
                 "engineBuild": ENGINE_BUILD_ID,
                 "isAdmin": is_admin(),
                 "saveGuardRunning": is_save_guard_running(),
@@ -2145,6 +2976,8 @@ class TawbahMacServerHandler(http.server.SimpleHTTPRequestHandler):
                 "breakMinutes": int(STATE.get("break_minutes", 1)),
                 "athanPlaying": ATHAN_ENGINE.is_playing,
                 "selectedAthan": STATE.get("selected_athan", "adhan_makkah"),
+                "hideDockWhenClosed": bool(STATE.get("hide_dock_when_closed", False)),
+                "automationGranted": bool(STATE.get("automation_granted_cached", False)),
             }
 
         self._send_json(resp)
@@ -2154,19 +2987,66 @@ class TawbahMacServerHandler(http.server.SimpleHTTPRequestHandler):
 
 
 # =========================================================================
-# Single-Instance File Lock, Native Cocoa Reopen Lifecycle & Entry Point
+# Native macOS Menu Bar Status Item, Wake Observer & Cocoa Lifecycle
 # =========================================================================
 
 MAIN_WINDOW_HIDDEN = False
 _QUIT_REQUESTED = False
 _BOOT_READY_MONOTONIC = 0.0
-_COCOA_ACTIVATION_OBSERVER = None
+_COCOA_RETAINED_OBJECTS = []
+_MACOS_STATUS_ITEM = None
+_MACOS_NEXT_PRAYER_MENU_ITEM = None
+_MACOS_MUTE_MENU_ITEM = None
+_MACOS_QUIT_MENU_ITEM = None
+
+
+def _update_menubar_on_main_thread():
+    if not HAS_APPKIT or _MACOS_STATUS_ITEM is None:
+        return
+    try:
+        s_name, cd_str, full_line = compute_next_prayer_summary()
+        btn = _MACOS_STATUS_ITEM.button()
+        if btn is not None:
+            if ATHAN_ENGINE.is_playing:
+                btn.setTitle_("🔊 يؤذن الآن")
+            elif STATE.get("menu_bar_countdown_enabled", True):
+                btn.setTitle_(f"🕌 {s_name} {cd_str}")
+            else:
+                btn.setTitle_("🕌 تَوْبَة")
+        if _MACOS_NEXT_PRAYER_MENU_ITEM is not None:
+            _MACOS_NEXT_PRAYER_MENU_ITEM.setTitle_(full_line)
+        if _MACOS_MUTE_MENU_ITEM is not None:
+            _MACOS_MUTE_MENU_ITEM.setTitle_(
+                "🔇 كتم صوت الأذان الآن" if ATHAN_ENGINE.is_playing else "🔕 صوت الأذان متوقف حالياً"
+            )
+        if _MACOS_QUIT_MENU_ITEM is not None:
+            locked = (int(STATE.get("mode", 0)) in (1, 2)) or is_focus_active_now()
+            _MACOS_QUIT_MENU_ITEM.setTitle_(
+                "🔒 العهد نشط — الحراسة مستمرة" if locked else "إنهاء برنامج تَوْبَة"
+            )
+            _MACOS_QUIT_MENU_ITEM.setEnabled_(not locked)
+    except Exception as e:
+        log_engine_event(f"_update_menubar_on_main_thread error: {e}")
+
+
+def schedule_menubar_title_refresh():
+    if not HAS_APPKIT or _MACOS_STATUS_ITEM is None:
+        return
+    try:
+        AppHelper.callAfter(_update_menubar_on_main_thread)
+    except Exception:
+        pass
 
 
 def _do_bring_window_front_on_main_thread():
     global MAIN_WINDOW_HIDDEN
     MAIN_WINDOW_HIDDEN = False
     try:
+        if HAS_APPKIT:
+            ns_app = AppKit.NSApplication.sharedApplication()
+            ns_app.setActivationPolicy_(AppKit.NSApplicationActivationPolicyRegular)
+            ns_app.unhide_(None)
+            ns_app.activateIgnoringOtherApps_(True)
         if ACTIVE_WINDOW is not None:
             try:
                 ACTIVE_WINDOW.show()
@@ -2188,11 +3068,6 @@ def _do_bring_window_front_on_main_thread():
                         ns_win.orderFrontRegardless()
                     except Exception:
                         pass
-        if HAS_APPKIT:
-            ns_app = AppKit.NSApplication.sharedApplication()
-            ns_app.setActivationPolicy_(AppKit.NSApplicationActivationPolicyRegular)
-            ns_app.unhide_(None)
-            ns_app.activateIgnoringOtherApps_(True)
     except Exception as e:
         log_engine_event(f"_do_bring_window_front_on_main_thread error: {e}")
 
@@ -2203,20 +3078,16 @@ def bring_main_window_to_front():
         subprocess.Popen(["open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return
     try:
-        from PyObjCTools import AppHelper
         AppHelper.callAfter(_do_bring_window_front_on_main_thread)
     except Exception:
         _do_bring_window_front_on_main_thread()
 
 
 def _attach_cocoa_hooks_on_main_thread():
-    global _COCOA_ACTIVATION_OBSERVER
+    global _MACOS_STATUS_ITEM, _MACOS_NEXT_PRAYER_MENU_ITEM, _MACOS_MUTE_MENU_ITEM, _MACOS_QUIT_MENU_ITEM
     if not HAS_APPKIT:
         return
     try:
-        import objc
-        from Foundation import NSNotificationCenter, NSObject
-
         ns_app = AppKit.NSApplication.sharedApplication()
         delegate = ns_app.delegate()
         if delegate is not None:
@@ -2267,18 +3138,132 @@ def _attach_cocoa_hooks_on_main_thread():
                 except Exception:
                     pass
 
-        class _TawbahActivationObserver(NSObject):
+        class _TawbahMenuAndSystemObserver(Foundation.NSObject):
             def onAppActivated_(self, notification):
                 if time.monotonic() >= _BOOT_READY_MONOTONIC and MAIN_WINDOW_HIDDEN:
-                    _do_bring_window_front_on_main_thread()
+                    if not STATE.get("hide_dock_when_closed", False):
+                        _do_bring_window_front_on_main_thread()
 
-        _COCOA_ACTIVATION_OBSERVER = _TawbahActivationObserver.alloc().init()
-        NSNotificationCenter.defaultCenter().addObserver_selector_name_object_(
-            _COCOA_ACTIVATION_OBSERVER,
-            b"onAppActivated:",
-            AppKit.NSApplicationDidBecomeActiveNotification,
-            None,
+            def onSystemDidWake_(self, notification):
+                recompute_astronomical_schedule()
+                schedule_menubar_title_refresh()
+
+            def onMenuOpenApp_(self, sender):
+                _do_bring_window_front_on_main_thread()
+
+            def onMenuMuteAthan_(self, sender):
+                ATHAN_ENGINE.stop()
+                _update_menubar_on_main_thread()
+
+            def onMenuStartKhalwa_(self, sender):
+                with STATE_LOCK:
+                    STATE["focus_until_epoch"] = max(float(STATE.get("focus_until_epoch", 0)), time.time() + 30 * 60)
+                    save_state()
+                ensure_save_guard_running()
+                sync_hosts_rules(force=True, interactive_prompt=False)
+                show_desktop_toast("🕯️ بدأت جلسة خلوة وتركيز لمدة ٣٠ دقيقة على الماك")
+                _update_menubar_on_main_thread()
+
+            def onMenuPreviewLock_(self, sender):
+                s_name, _, _ = compute_next_prayer_summary()
+                ATHAN_ENGINE.play(STATE.get("selected_athan", "adhan_makkah"), gentle_fade=False)
+                spawn_lock_subprocess_with_athan_watcher(f"صلاة {s_name}", 45, is_test=True)
+                _update_menubar_on_main_thread()
+
+            def onMenuCheckUpdate_(self, sender):
+                def _bg():
+                    st = check_macos_remote_update(notify_user=False)
+                    if st.get("hasUpdate"):
+                        show_desktop_toast(f"يتوفر تحديث جديد ({st.get('latestVersion')}) — افتح قسم الحماية للتثبيت")
+                        bring_main_window_to_front()
+                    else:
+                        show_desktop_toast(f"أنت تستخدم أحدث نسخة رسمية لنظام الماك ({APP_VERSION})")
+                threading.Thread(target=_bg, daemon=True).start()
+
+            def onMenuQuitApp_(self, sender):
+                global _QUIT_REQUESTED
+                if int(STATE.get("mode", 0)) in (1, 2) or is_focus_active_now():
+                    return
+                _QUIT_REQUESTED = True
+                with STATE_LOCK:
+                    STATE["clean_exit_allowed"] = True
+                    save_state()
+                ATHAN_ENGINE.stop()
+                os._exit(0)
+
+        obs = _TawbahMenuAndSystemObserver.alloc().init()
+        _COCOA_RETAINED_OBJECTS.append(obs)
+
+        Foundation.NSNotificationCenter.defaultCenter().addObserver_selector_name_object_(
+            obs, b"onAppActivated:", AppKit.NSApplicationDidBecomeActiveNotification, None
         )
+        ws_nc = AppKit.NSWorkspace.sharedWorkspace().notificationCenter()
+        ws_nc.addObserver_selector_name_object_(
+            obs, b"onSystemDidWake:", AppKit.NSWorkspaceDidWakeNotification, None
+        )
+
+        # Build Native macOS Menu Bar Status Item (NSStatusBar)
+        status_bar = AppKit.NSStatusBar.systemStatusBar()
+        _MACOS_STATUS_ITEM = status_bar.statusItemWithLength_(AppKit.NSVariableStatusItemLength)
+        menu = AppKit.NSMenu.alloc().initWithTitle_("تَوْبَة")
+        menu.setAutoenablesItems_(False)
+
+        _MACOS_NEXT_PRAYER_MENU_ITEM = AppKit.NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+            "الصلاة القادمة...", None, ""
+        )
+        _MACOS_NEXT_PRAYER_MENU_ITEM.setEnabled_(False)
+        menu.addItem_(_MACOS_NEXT_PRAYER_MENU_ITEM)
+        menu.addItem_(AppKit.NSMenuItem.separatorItem())
+
+        open_item = AppKit.NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+            "فتح نافذة برنامج تَوْبَة", b"onMenuOpenApp:", ""
+        )
+        open_item.setTarget_(obs)
+        open_item.setEnabled_(True)
+        menu.addItem_(open_item)
+
+        _MACOS_MUTE_MENU_ITEM = AppKit.NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+            "🔕 صوت الأذان متوقف حالياً", b"onMenuMuteAthan:", ""
+        )
+        _MACOS_MUTE_MENU_ITEM.setTarget_(obs)
+        _MACOS_MUTE_MENU_ITEM.setEnabled_(True)
+        menu.addItem_(_MACOS_MUTE_MENU_ITEM)
+
+        khalwa_item = AppKit.NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+            "🕯️ بدء خلوة تركيز (٣٠ دقيقة)", b"onMenuStartKhalwa:", ""
+        )
+        khalwa_item.setTarget_(obs)
+        khalwa_item.setEnabled_(True)
+        menu.addItem_(khalwa_item)
+
+        prev_item = AppKit.NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+            "🔒 معاينة شاشة الحظر على الماك", b"onMenuPreviewLock:", ""
+        )
+        prev_item.setTarget_(obs)
+        prev_item.setEnabled_(True)
+        menu.addItem_(prev_item)
+
+        upd_item = AppKit.NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+            "🔄 فحص تحديثات نسخة الماك", b"onMenuCheckUpdate:", ""
+        )
+        upd_item.setTarget_(obs)
+        upd_item.setEnabled_(True)
+        menu.addItem_(upd_item)
+
+        menu.addItem_(AppKit.NSMenuItem.separatorItem())
+
+        _MACOS_QUIT_MENU_ITEM = AppKit.NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+            "إنهاء برنامج تَوْبَة", b"onMenuQuitApp:", ""
+        )
+        _MACOS_QUIT_MENU_ITEM.setTarget_(obs)
+        menu.addItem_(_MACOS_QUIT_MENU_ITEM)
+
+        _MACOS_STATUS_ITEM.setMenu_(menu)
+        _COCOA_RETAINED_OBJECTS.extend([_MACOS_STATUS_ITEM, menu, open_item, khalwa_item, prev_item, upd_item])
+        _update_menubar_on_main_thread()
+
+        # Probe cached Automation status non-interactively in background
+        threading.Thread(target=check_macos_automation_permission, args=(False,), daemon=True).start()
     except Exception as e:
         log_engine_event(f"_attach_cocoa_hooks_on_main_thread error: {e}")
 
@@ -2362,7 +3347,6 @@ def acquire_main_instance_or_signal(is_startup: bool):
         if not takeover_needed:
             sys.exit(0)
 
-        # Cleanly replace stale/older or DMG-mounted instance with this /Applications instance
         _terminate_other_tawbah_instances(holder_pid)
         for _ in range(15):
             time.sleep(0.15)
@@ -2428,11 +3412,11 @@ def run_main_app(start_minimized: bool = False):
 
     try:
         window = webview.create_window(
-            title="تطبيق تَوْبَة | رفيق الصلاة والاستقامة",
+            title="تَوْبَة لنظام الماك | رفيق الصلاة والاستقامة",
             url=url,
             width=1180,
             height=820,
-            min_size=(440, 620),
+            min_size=(480, 640),
             resizable=True,
             fullscreen=False,
             hidden=start_minimized,
@@ -2450,6 +3434,15 @@ def run_main_app(start_minimized: bool = False):
             try:
                 MAIN_WINDOW_HIDDEN = True
                 window.hide()
+                if HAS_APPKIT and STATE.get("hide_dock_when_closed", False):
+                    def _hide_dock():
+                        try:
+                            AppKit.NSApplication.sharedApplication().setActivationPolicy_(
+                                AppKit.NSApplicationActivationPolicyAccessory
+                            )
+                        except Exception:
+                            pass
+                    AppHelper.callAfter(_hide_dock)
                 return False
             except Exception as e:
                 log_engine_event(f"on_closing hide error: {e}")
@@ -2457,10 +3450,15 @@ def run_main_app(start_minimized: bool = False):
 
         def on_webview_started():
             try:
-                from PyObjCTools import AppHelper
                 AppHelper.callAfter(_attach_cocoa_hooks_on_main_thread)
                 if not start_minimized:
                     AppHelper.callAfter(_do_bring_window_front_on_main_thread)
+                elif STATE.get("hide_dock_when_closed", False):
+                    AppHelper.callAfter(
+                        lambda: AppKit.NSApplication.sharedApplication().setActivationPolicy_(
+                            AppKit.NSApplicationActivationPolicyAccessory
+                        )
+                    )
             except Exception as e:
                 log_engine_event(f"on_webview_started error: {e}")
 
@@ -2477,7 +3475,7 @@ def run_main_app(start_minimized: bool = False):
 
 
 def run_self_test():
-    """Verifies all native PyObjC/Cocoa WebView frameworks inside the frozen macOS bundle."""
+    """Verifies all native PyObjC/Cocoa/WKWebView frameworks & HTML templates inside the frozen macOS bundle."""
     import AppKit as _ak
     import Cocoa as _co
     import Foundation as _fd
@@ -2492,6 +3490,8 @@ def run_self_test():
     assert all([_ak, _co, _fd, _ob, _qz, _sec, _uti, _wk, _wv, _wvc, _ah])
     web_dir = resource_path("web") if getattr(sys, "frozen", False) else resource_path(os.path.join("build", "web"))
     assert os.path.exists(os.path.join(web_dir, "index.html")), f"Missing index.html in {web_dir}"
+    lock_html = get_lock_screen_html("صلاة العشاء", 60, True, 47831, "tok")
+    assert "window.webkit.messageHandlers.tawbah" in lock_html
     print(f"SELF_TEST_OK::{ENGINE_BUILD_ID}")
 
 
@@ -2512,7 +3512,8 @@ def main():
     if "--toast" in sys.argv:
         idx = sys.argv.index("--toast")
         msg = sys.argv[idx + 1] if len(sys.argv) > idx + 1 else "تطبيق تَوْبَة"
-        show_desktop_toast(msg)
+        safe_msg = msg.replace("\\", "\\\\").replace('"', '\\"')
+        run_osascript(f'display notification "{safe_msg}" with title "تَوْبَة لنظام الماك"', 3.0)
         sys.exit(0)
 
     if "--lock" in sys.argv:
@@ -2526,7 +3527,9 @@ def main():
 
     if "--workbreak" in sys.argv:
         dur = int(sys.argv[2]) if len(sys.argv) > 2 else 60
-        run_work_break_screen(dur)
+        p_port = int(sys.argv[3]) if len(sys.argv) > 3 else PREFERRED_PORTS[0]
+        tok = sys.argv[4] if len(sys.argv) > 4 else ""
+        run_work_break_screen(dur, p_port, tok)
         sys.exit(0)
 
     if "--inquiry" in sys.argv:

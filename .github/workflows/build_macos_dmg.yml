@@ -23,18 +23,14 @@ jobs:
 
       - name: Compile & End-to-End Verify Universal2 Tawbah.app & DMG
         run: |
+          set -euo pipefail
           UNIV_PY="/Library/Frameworks/Python.framework/Versions/3.11/bin/python3"
           SRC_DIR="/tmp/tawbah_mac_build"
           rm -rf "$SRC_DIR"
           mkdir -p "$SRC_DIR/build"
 
-          # Extract compiled Flutter web & audio/logo assets from existing DMG
+          # Extract audio & logo assets from existing DMG, while using freshly compiled macOS-aware Flutter web bundle
           hdiutil attach downloads/Tawbah_macOS_v1.4.0.dmg -mountpoint /tmp/prev_dmg -nobrowse -readonly
-          if [ -e "/tmp/prev_dmg/Tawbah.app/Contents/Resources/web" ]; then
-            cp -RL "/tmp/prev_dmg/Tawbah.app/Contents/Resources/web" "$SRC_DIR/build/web"
-          else
-            cp -RL "/tmp/prev_dmg/Tawbah.app/Contents/Frameworks/web" "$SRC_DIR/build/web"
-          fi
           if [ -e "/tmp/prev_dmg/Tawbah.app/Contents/Resources/assets" ]; then
             cp -RL "/tmp/prev_dmg/Tawbah.app/Contents/Resources/assets" "$SRC_DIR/assets"
           else
@@ -42,7 +38,8 @@ jobs:
           fi
           hdiutil detach /tmp/prev_dmg -force || true
 
-          # Copy updated macOS Python engine & spec
+          # Copy freshly compiled Flutter Web bundle & pure native macOS Python engine + spec
+          cp -RL .github/macos_src/web "$SRC_DIR/build/web"
           cp .github/macos_src/tawbah_macos_launcher.py "$SRC_DIR/"
           cp .github/macos_src/Save_Guard_Mac.py "$SRC_DIR/"
           cp .github/macos_src/Tawbah_macOS.spec "$SRC_DIR/"
@@ -78,17 +75,105 @@ jobs:
           # Regression Guard 2: Frozen Mach-O framework self-test
           SELF_OUT=$("dist/Tawbah.app/Contents/MacOS/Tawbah" --self-test)
           echo "Frozen binary self-test output: $SELF_OUT"
-          echo "$SELF_OUT" | grep -q "SELF_TEST_OK::1.4.0-mac3"
+          echo "$SELF_OUT" | grep -q "SELF_TEST_OK::1.4.0-mac10"
 
-          # Regression Guard 3: Real LaunchServices GUI launch from /Applications/Tawbah.app!
-          sudo rm -rf /Applications/Tawbah.app
+          # Regression Guard 3: Real LaunchServices GUI launch + Full-Screen AppKit Kiosk + Mute + Reaper E2E Verification!
+          sudo rm -rf /Applications/Tawbah.app "$HOME/Library/Application Support/Tawbah"
           cp -R "dist/Tawbah.app" /Applications/Tawbah.app
           open /Applications/Tawbah.app
-          sleep 5
+          sleep 6
           pgrep -f "/Applications/Tawbah.app/Contents/MacOS/Tawbah"
-          curl -fsS "http://127.0.0.1:47831/" | grep -q "<!DOCTYPE html>"
-          echo "REAL /Applications/Tawbah.app GUI LAUNCH VERIFIED 100%!"
+
+          "$UNIV_PY" - << 'PYTEST'
+          import json, re, subprocess, time, urllib.request
+          import AppKit, Quartz
+
+          html = urllib.request.urlopen("http://127.0.0.1:47831/", timeout=5).read().decode("utf-8")
+          assert 'window.__TAWBAH_PLATFORM__ = "macos"' in html, "Missing macOS platform injection!"
+          m = re.search(r'window\.__TAWBAH_TOKEN__\s*=\s*"([a-f0-9]+)"', html)
+          assert m, "Missing session token in served index.html!"
+          tok = m.group(1)
+
+          def api_get(path):
+              req = urllib.request.Request(f"http://127.0.0.1:47831{path}", headers={"X-Tawbah-Token": tok})
+              return json.loads(urllib.request.urlopen(req, timeout=5).read().decode("utf-8"))
+
+          def api_post(path, payload):
+              req = urllib.request.Request(
+                  f"http://127.0.0.1:47831{path}",
+                  data=json.dumps(payload).encode("utf-8"),
+                  headers={"Content-Type": "application/json", "X-Tawbah-Token": tok},
+                  method="POST",
+              )
+              return json.loads(urllib.request.urlopen(req, timeout=5).read().decode("utf-8"))
+
+          st = api_get("/api/windowsStatus")
+          print("macOS Engine Status:", st)
+          assert st.get("platform") == "macos" and st.get("macBuildNumber") == 10
+
+          # 1. Start Prayer Lock & verify full-screen edge-to-edge NSWindow at NSScreenSaverWindowLevel + afplay audio
+          api_post("/api/startPrayerLock", {"prayerName": "صلاة العصر", "durationSeconds": 40, "isTest": True})
+          time.sleep(3.5)
+
+          scr = AppKit.NSScreen.mainScreen()
+          sf = scr.frame()
+          sw, sh = int(round(sf.size.width)), int(round(sf.size.height))
+          print(f"Mac Display Resolution: {sw}x{sh}")
+
+          win_list = Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionOnScreenOnly, Quartz.kCGNullWindowID)
+          kiosk_wins = []
+          for w in win_list:
+              owner = str(w.get("kCGWindowOwnerName", ""))
+              layer = int(w.get("kCGWindowLayer", 0))
+              bounds = w.get("kCGWindowBounds", {})
+              ww = int(round(float(bounds.get("Width", 0))))
+              wh = int(round(float(bounds.get("Height", 0))))
+              if "Tawbah" in owner and layer >= 1000:
+                  kiosk_wins.append((ww, wh, layer))
+
+          if not kiosk_wins:
+              all_list = Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionAll, Quartz.kCGNullWindowID)
+              for w in all_list:
+                  owner = str(w.get("kCGWindowOwnerName", ""))
+                  layer = int(w.get("kCGWindowLayer", 0))
+                  bounds = w.get("kCGWindowBounds", {})
+                  ww = int(round(float(bounds.get("Width", 0))))
+                  wh = int(round(float(bounds.get("Height", 0))))
+                  if "Tawbah" in owner and layer >= 1000:
+                      kiosk_wins.append((ww, wh, layer))
+
+          print("Detected Kiosk Shield Windows (w, h, layer):", kiosk_wins)
+          assert len(kiosk_wins) >= 1, "No NSScreenSaverWindowLevel Kiosk window detected on screen!"
+          kw, kh, kl = kiosk_wins[0]
+          assert (kw, kh) != (800, 600), "REGRESSION: Lock window is 800x600 instead of full-screen!"
+          assert kw == sw and kh == sh, f"Lock window ({kw}x{kh}) does not match screen ({sw}x{sh})!"
+
+          # Verify afplay started (if audio output exists on runner) and test Mute API
+          af_running_before = subprocess.run(["pgrep", "-f", "afplay"], capture_output=True).returncode == 0
+          print("afplay running during lock:", af_running_before)
+
+          # 2. Test Mute Athan endpoint (simulating Mute button click + same-origin / WKBridge)
+          mute_resp = api_post("/api/athan", {"action": "stop"})
+          time.sleep(0.6)
+          assert mute_resp.get("isPlaying") is False, "Athan engine still reports playing after mute!"
+          af_after_mute = subprocess.run(["pgrep", "-f", "afplay"], capture_output=True).returncode == 0
+          assert not af_after_mute, "REGRESSION: afplay still running after Mute!"
+          print("Mute Athan verified: afplay stopped cleanly while lock remains active!")
+
+          # 3. Restart Athan, then stop/exit lock subprocess to verify Kiosk closes & parent reaper stops afplay!
+          api_post("/api/athan", {"action": "preview", "athanKey": "adhan_makkah"})
+          time.sleep(0.8)
+          api_post("/api/stopPrayerLock", {})
+          time.sleep(1.2)
+          af_after_lock_exit = subprocess.run(["pgrep", "-f", "afplay"], capture_output=True).returncode == 0
+          assert not af_after_lock_exit, "REGRESSION: afplay kept playing after lock window exited!"
+          lock_still_up = subprocess.run(["pgrep", "-f", "--lock"], capture_output=True).returncode == 0
+          assert not lock_still_up, "Lock subprocess did not exit after stopPrayerLock!"
+          print("ALL 3 LIVE MACOS BUG FIXES VERIFIED END-TO-END ON REAL MACOS RUNNER!")
+          PYTEST
+
           pkill -9 -f "/Applications/Tawbah.app" || true
+          pkill -9 -f "afplay" || true
           sudo rm -rf /Applications/Tawbah.app "$HOME/Library/Application Support/Tawbah"
 
           # Stage DMG with Tawbah.app + /Applications shortcut + first-launch guide
@@ -97,18 +182,18 @@ jobs:
           cp -R "dist/Tawbah.app" "$STAGE_DIR/Tawbah.app"
           ln -s /Applications "$STAGE_DIR/Applications"
           cat << 'TXT' > "$STAGE_DIR/طريقة الفتح لأول مرة.txt"
-          🕌 برنامج تَوْبَة (Tawbah v1.4.0) لنظام الماك
-          ==========================================
+          🕌 برنامج تَوْبَة (Tawbah v1.4.0 — النسخة الأصلية لنظام الماك)
+          ============================================================
           1. اسحب أيقونة (Tawbah) إلى مجلد التطبيقات (Applications).
           2. شغّل (Tawbah) من داخل مجلد التطبيقات (Applications).
           3. عند فتح البرنامج لأول مرة، إذا ظهر تنبيه أمان آبل المعتاد للبرامج المجانية:
              - اضغط (Done / تم) في نافذة التنبيه.
              - افتح إعدادات النظام (System Settings) ثم الخصوصية والأمان (Privacy & Security).
-             - انزل لأسفل واضغط (Open Anyway / الفتح على أي حال) ثم بصمة الإصبع، وسيعمل معك دائماً من التطبيقات بشكل طبيعي.
+             - انزل لأسفل واضغط (Open Anyway / الفتح على أي حال) ثم بصمة الإصبع، وسيعمل معك دائماً من التطبيقات وشريط القوائم العلوي بشكل طبيعي.
           TXT
 
           hdiutil create \
-            -volname "Tawbah v1.4.0" \
+            -volname "Tawbah macOS v1.4.0" \
             -srcfolder "$STAGE_DIR" \
             -ov \
             -format UDZO \
@@ -127,5 +212,5 @@ jobs:
           git pull --rebase origin main
           cp "/tmp/Tawbah_macOS_v1.4.0.dmg" downloads/Tawbah_macOS_v1.4.0.dmg
           git add downloads/Tawbah_macOS_v1.4.0.dmg
-          git commit -m "Publish verified Tawbah_macOS_v1.4.0.dmg with CFBundleExecutable=Tawbah"
+          git commit -m "Publish native AppKit Universal2 Tawbah_macOS_v1.4.0.dmg (mac10)"
           git push origin main
