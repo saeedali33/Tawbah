@@ -1,8 +1,8 @@
 {
   "version": "1.4.0",
-  "buildNumber": 11,
+  "buildNumber": 12,
   "apkUrl": "https://saeedali33.github.io/Tawbah/downloads/Tawbah_v1.4.0.apk",
-  "windowsUrl": "https://saeedali33.github.io/Tawbah/downloads/Tawbah_Setup_v1.4.0.exe?b=4",
-  "macosUrl": "https://saeedali33.github.io/Tawbah/downloads/Tawbah_macOS_v1.4.0.dmg?b=4",
-  "changelog": "• نسخة الويندوز (1.4.0-win11): شاشة حظر مستقلة ومنفصلة لكل شاشة، منع سحب النافذة بالماوس نهائياً، وضمان الإغلاق التلقائي الدقيق فور انتهاء المؤقت.\n• نسخة الماك (1.4.0-mac10): محرك AppKit و WKWebView أصيل يغطي كامل الشاشات، زر كتم فوري، وشريط قوائم علوي.\n• نسخة الأندرويد: تكيف أحكام الجمعة والعذر الشرعي، درع العفة، وحجب المقاطع القصيرة."
+  "windowsUrl": "https://saeedali33.github.io/Tawbah/downloads/Tawbah_Setup_v1.4.0.exe?b=5",
+  "macosUrl": "https://saeedali33.github.io/Tawbah/downloads/Tawbah_macOS_v1.4.0.dmg?b=5",
+  "changelog": "• إضافة نظام إلغاء التثبيت المباشر من داخل إعدادات البرنامج لنظامي الويندوز والماك.\n• نسخة الويندوز (1.4.0-win12): نوافذ قفل منفصلة لكل شاشة، منع السحب، وإغلاق تلقائي دقيق.\n• نسخة الماك (1.4.0-mac11): محرك AppKit و WKWebView كامل الشاشة، كتم فوري، وإزالة نظيفة."
 }

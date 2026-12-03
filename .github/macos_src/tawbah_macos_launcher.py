@@ -59,8 +59,8 @@ except ImportError:
 # =========================================================================
 
 APP_VERSION = "1.4.0"
-MACOS_BUILD_NUMBER = 10
-ENGINE_BUILD_ID = "1.4.0-mac10"
+MACOS_BUILD_NUMBER = 11
+ENGINE_BUILD_ID = "1.4.0-mac11"
 MACOS_UPDATE_MANIFEST_URL = "https://raw.githubusercontent.com/saeedali33/Tawbah/main/macos_update.json"
 DEFAULT_MACOS_DMG_URL = "https://saeedali33.github.io/Tawbah/downloads/Tawbah_macOS_v1.4.0.dmg"
 
@@ -2344,6 +2344,9 @@ def run_uninstall_cleanup():
     try:
         load_state()
         with STATE_LOCK:
+            STATE["mode"] = 0
+            STATE["adult_shield_manual"] = False
+            STATE["focus_until_epoch"] = 0.0
             STATE["uninstall_in_progress"] = True
             STATE["clean_exit_allowed"] = True
             save_state()
@@ -2353,10 +2356,130 @@ def run_uninstall_cleanup():
                     os.remove(p)
             except Exception:
                 pass
+        subprocess.run(["launchctl", "unload", "-w", LAUNCH_AGENT_PLIST], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         subprocess.run(["killall", "-9", GUARD_BIN_NAME], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         disable_clean_dns()
     except Exception:
         pass
+
+
+def build_macos_uninstall_script(target_pid: int, app_bundle: str, delete_bundle: bool) -> str:
+    safe_bundle = app_bundle.replace("'", "'\"'\"'")
+    del_bundle = "1" if delete_bundle else "0"
+    return f"""#!/bin/sh
+TARGET_PID={int(target_pid)}
+APP_BUNDLE='{safe_bundle}'
+DEL_BUNDLE={del_bundle}
+
+# Wait briefly for HTTP response delivery
+i=0
+while [ $i -lt 12 ]; do
+  kill -0 "$TARGET_PID" 2>/dev/null || break
+  sleep 0.2
+  i=$((i + 1))
+done
+
+killall -9 "Save Guard" afplay 2>/dev/null || true
+kill -9 "$TARGET_PID" 2>/dev/null || true
+sleep 0.2
+
+launchctl bootout "gui/$(id -u)/{LAUNCH_AGENT_LABEL}" 2>/dev/null || true
+rm -f "$HOME/Library/LaunchAgents/{LAUNCH_AGENT_LABEL}.plist"
+rm -f "$HOME/Library/Preferences/.com.saeedali.tawbah.seal"
+rm -rf "$HOME/Library/Application Support/Tawbah"
+rm -rf "$HOME/Library/Caches/com.saeedali.tawbah"
+
+if [ "$DEL_BUNDLE" = "1" ] && [ -n "$APP_BUNDLE" ] && [ -e "$APP_BUNDLE" ]; then
+  rm -rf "$APP_BUNDLE" 2>/dev/null || osascript -e 'tell application "Finder" to delete POSIX file "'"$APP_BUNDLE"'"' 2>/dev/null || true
+fi
+
+osascript -e 'display notification "تم إلغاء تثبيت تطبيق تَوْبَة وإزالة جميع ملفاته من نظام الماك بنجاح" with title "تَوْبَة لنظام الماك"' 2>/dev/null || true
+rm -f "$0"
+"""
+
+
+def trigger_macos_inapp_uninstall() -> dict:
+    """Safely defuses Covenant/DNS/hosts and spawns a detached macOS cleaner that removes Tawbah.app."""
+    if is_prayer_lock_running() and not ACTIVE_LOCK_IS_TEST and time.monotonic() < ACTIVE_LOCK_END_MONOTONIC:
+        return {"success": False, "error": "prayer_lock_active"}
+
+    is_frozen = bool(getattr(sys, "frozen", False))
+    app_bundle = ""
+    if is_frozen:
+        cand = os.path.abspath(os.path.join(os.path.dirname(sys.executable), "..", ".."))
+        if cand.endswith(".app") and os.path.isdir(cand):
+            app_bundle = cand
+
+    delete_bundle = is_frozen and bool(app_bundle)
+    hosts_has_block = False
+    try:
+        if os.path.exists(HOSTS_PATH):
+            with open(HOSTS_PATH, "r", encoding="utf-8", errors="ignore") as hf:
+                hosts_has_block = HOSTS_START_MARKER in hf.read()
+    except Exception:
+        pass
+
+    dns_active = is_clean_dns_active()
+    bundle_locked = bool(app_bundle and os.path.exists(app_bundle) and not os.access(app_bundle, os.W_OK))
+    hosts_locked = hosts_has_block and os.path.exists(HOSTS_PATH) and not os.access(HOSTS_PATH, os.W_OK)
+    sys_seal_locked = os.path.exists(SYSTEM_SEAL) and not os.access(SYSTEM_SEAL, os.W_OK)
+
+    if (dns_active or hosts_locked or sys_seal_locked or bundle_locked) and not is_admin():
+        priv_cmds = []
+        if dns_active:
+            for svc in _list_macos_network_services():
+                safe_svc = svc.replace('"', '\\"')
+                priv_cmds.append(f'networksetup -setdnsservers "{safe_svc}" Empty')
+        if hosts_locked:
+            priv_cmds.append(
+                f"sed -i '' '/{HOSTS_START_MARKER}/,/{HOSTS_END_MARKER}/d' /etc/hosts"
+            )
+        if os.path.exists(SYSTEM_SEAL):
+            priv_cmds.append('rm -rf "/Library/Application Support/Tawbah"')
+        if bundle_locked:
+            priv_cmds.append(f'rm -rf "{app_bundle}"')
+        priv_cmds.append("dscacheutil -flushcache")
+        priv_cmds.append("killall -HUP mDNSResponder || true")
+        if not run_privileged_shell(" && ".join(priv_cmds)):
+            return {"success": False, "error": "auth_cancelled"}
+
+    with STATE_LOCK:
+        STATE["mode"] = 0
+        STATE["adult_shield_manual"] = False
+        STATE["focus_until_epoch"] = 0.0
+        STATE["uninstall_in_progress"] = True
+        STATE["clean_exit_allowed"] = True
+        save_state()
+
+    for p in (USER_PREF_SEAL, SYSTEM_SEAL, LAUNCH_AGENT_PLIST):
+        try:
+            if os.path.exists(p):
+                os.remove(p)
+        except Exception:
+            pass
+    subprocess.run(["launchctl", "unload", "-w", LAUNCH_AGENT_PLIST], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    sync_hosts_rules(force=True, interactive_prompt=False)
+
+    sh_path = f"/tmp/_tawbah_mac_uninstall_{os.getpid()}.sh"
+    with open(sh_path, "w", encoding="utf-8") as sf:
+        sf.write(build_macos_uninstall_script(os.getpid(), app_bundle, delete_bundle))
+    os.chmod(sh_path, 0o755)
+    subprocess.Popen(
+        ["/bin/sh", sh_path],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+        close_fds=True,
+    )
+
+    def _shutdown_after_http():
+        time.sleep(0.55)
+        ATHAN_ENGINE.stop()
+        subprocess.run(["killall", "-9", GUARD_BIN_NAME], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        os._exit(0)
+
+    threading.Thread(target=_shutdown_after_http, daemon=True).start()
+    return {"success": True, "uninstalling": True}
 
 
 # =========================================================================
@@ -2859,6 +2982,9 @@ class TawbahMacServerHandler(http.server.SimpleHTTPRequestHandler):
                 resp.update(MAC_UPDATE_STATE)
             else:
                 resp.update(check_macos_remote_update(notify_user=False))
+
+        elif p == "/api/uninstallApp":
+            resp = trigger_macos_inapp_uninstall()
 
         self._send_json(resp)
 

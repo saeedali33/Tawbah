@@ -117,7 +117,7 @@ app = BUNDLE(
         'CFBundleName': 'Tawbah',
         'CFBundleDisplayName': 'تَوْبَة - Tawbah',
         'CFBundleShortVersionString': '1.4.0',
-        'CFBundleVersion': '10',
+        'CFBundleVersion': '11',
         'LSMinimumSystemVersion': '11.0',
         'NSHighResolutionCapable': True,
         'NSAppleEventsUsageDescription': 'يستخدم برنامج تَوْبَة التحكم التلقائي لإيقاف الوسائط وقت الأذان وحجب المقاطع القصيرة والمواقع الملهية لحماية تركيزك وصلاتك.',

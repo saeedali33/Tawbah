@@ -75,9 +75,9 @@ jobs:
           # Regression Guard 2: Frozen Mach-O framework self-test
           SELF_OUT=$("dist/Tawbah.app/Contents/MacOS/Tawbah" --self-test)
           echo "Frozen binary self-test output: $SELF_OUT"
-          echo "$SELF_OUT" | grep -q "SELF_TEST_OK::1.4.0-mac10"
+          echo "$SELF_OUT" | grep -q "SELF_TEST_OK::1.4.0-mac11"
 
-          # Regression Guard 3: Real LaunchServices GUI launch + Full-Screen AppKit Kiosk + Mute + Reaper E2E Verification!
+          # Regression Guard 3: Real LaunchServices GUI launch + Full-Screen AppKit Kiosk + Mute + In-App Uninstall E2E Verification!
           sudo rm -rf /Applications/Tawbah.app "$HOME/Library/Application Support/Tawbah"
           cp -R "dist/Tawbah.app" /Applications/Tawbah.app
           open /Applications/Tawbah.app
@@ -85,7 +85,7 @@ jobs:
           pgrep -f "/Applications/Tawbah.app/Contents/MacOS/Tawbah"
 
           "$UNIV_PY" - << 'PYTEST'
-          import json, re, subprocess, time, urllib.request
+          import json, os, re, subprocess, time, urllib.request
           import AppKit, Quartz
 
           html = urllib.request.urlopen("http://127.0.0.1:47831/", timeout=5).read().decode("utf-8")
@@ -105,11 +105,11 @@ jobs:
                   headers={"Content-Type": "application/json", "X-Tawbah-Token": tok},
                   method="POST",
               )
-              return json.loads(urllib.request.urlopen(req, timeout=5).read().decode("utf-8"))
+              return json.loads(urllib.request.urlopen(req, timeout=10).read().decode("utf-8"))
 
           st = api_get("/api/windowsStatus")
           print("macOS Engine Status:", st)
-          assert st.get("platform") == "macos" and st.get("macBuildNumber") == 10
+          assert st.get("platform") == "macos" and st.get("macBuildNumber") == 11
 
           # 1. Start Prayer Lock & verify full-screen edge-to-edge NSWindow at NSScreenSaverWindowLevel + afplay audio
           api_post("/api/startPrayerLock", {"prayerName": "صلاة العصر", "durationSeconds": 40, "isTest": True})
@@ -148,11 +148,7 @@ jobs:
           assert (kw, kh) != (800, 600), "REGRESSION: Lock window is 800x600 instead of full-screen!"
           assert kw == sw and kh == sh, f"Lock window ({kw}x{kh}) does not match screen ({sw}x{sh})!"
 
-          # Verify afplay started (if audio output exists on runner) and test Mute API
-          af_running_before = subprocess.run(["pgrep", "-f", "afplay"], capture_output=True).returncode == 0
-          print("afplay running during lock:", af_running_before)
-
-          # 2. Test Mute Athan endpoint (simulating Mute button click + same-origin / WKBridge)
+          # 2. Test Mute Athan endpoint
           mute_resp = api_post("/api/athan", {"action": "stop"})
           time.sleep(0.6)
           assert mute_resp.get("isPlaying") is False, "Athan engine still reports playing after mute!"
@@ -169,7 +165,18 @@ jobs:
           assert not af_after_lock_exit, "REGRESSION: afplay kept playing after lock window exited!"
           lock_still_up = subprocess.run(["pgrep", "-f", "--lock"], capture_output=True).returncode == 0
           assert not lock_still_up, "Lock subprocess did not exit after stopPrayerLock!"
-          print("ALL 3 LIVE MACOS BUG FIXES VERIFIED END-TO-END ON REAL MACOS RUNNER!")
+
+          # 4. End-to-End Test: In-App Self-Uninstall from /Applications/Tawbah.app!
+          uninst_resp = api_post("/api/uninstallApp", {"confirmed": True})
+          print("In-App macOS Uninstall Response:", uninst_resp)
+          assert uninst_resp.get("success") is True, f"In-app uninstall returned error: {uninst_resp}"
+          time.sleep(3.0)
+          assert not os.path.exists("/Applications/Tawbah.app"), "Tawbah.app was NOT removed by in-app uninstall!"
+          assert not os.path.exists(os.path.expanduser("~/Library/LaunchAgents/com.saeedali.tawbah.plist")), "LaunchAgent plist was NOT removed!"
+          assert not os.path.exists(os.path.expanduser("~/Library/Application Support/Tawbah")), "App Support dir was NOT removed!"
+          app_still_up = subprocess.run(["pgrep", "-f", "/Applications/Tawbah.app/Contents/MacOS/Tawbah"], capture_output=True).returncode == 0
+          assert not app_still_up, "Tawbah.app process stayed alive after in-app uninstall!"
+          print("ALL MACOS E2E CHECKS INCLUDING IN-APP UNINSTALL PASSED 100%!")
           PYTEST
 
           pkill -9 -f "/Applications/Tawbah.app" || true
